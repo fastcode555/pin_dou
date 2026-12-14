@@ -96,7 +96,14 @@ class Pipeline {
     final key = _PreKey(input);
     var cells = _cells;
     if (cells == null || !_key!.matches(key)) {
-      final k = workScaleFor(w, h);
+      // When each source pixel covers at least one cell (small images, pixel
+      // art), sample cells directly by nearest neighbour: supersampling would
+      // average across source-pixel edges and invent in-between colors.
+      final src = input.source;
+      final upscaling = src.width > 0 &&
+          src.height > 0 &&
+          composeScale(src, input.composition, w, h) >= 1;
+      final k = upscaling ? 1 : workScaleFor(w, h);
       var work = composeToWork(input.source, input.composition, w * k, h * k);
       work = adjustColors(work,
           contrast: params.contrast,
@@ -111,7 +118,8 @@ class Pipeline {
 
     var grid = quantize(cells, input.palette,
         colorCount: params.colorCount, allowed: allowed, dither: params.dither);
-    grid = removeOrphans(grid, params.orphanThreshold);
+    // Dithering scatters single beads on purpose; cleaning them would undo it.
+    if (!params.dither) grid = removeOrphans(grid, params.orphanThreshold);
     if (params.outline) {
       grid = addOutline(grid, input.palette, colorIndex: params.outlineColorIndex);
     }

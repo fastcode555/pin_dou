@@ -27,8 +27,15 @@ void main() {
   });
 
   test('tie picks smaller value', () {
-    final g = grid(3, 3, [0, 2, 0, 3, 5, 3, 0, 2, 0]);
-    expect(removeOrphans(g, 2).at(1, 1), 2);
+    // Center 5 touches two 2-cell blocks of value 2 and two of value 3.
+    final g = grid(5, 5, [
+      0, 0, 2, 0, 0, //
+      0, 0, 2, 0, 0, //
+      3, 3, 5, 3, 3, //
+      0, 0, 2, 0, 0, //
+      0, 0, 2, 0, 0, //
+    ]);
+    expect(removeOrphans(g, 2).at(2, 2), 2);
   });
 
   test('threshold 1 is no-op', () {
@@ -36,11 +43,29 @@ void main() {
     expect(removeOrphans(g, 1).cells, g.cells);
   });
 
-  test('neighbor counts come from the original grid', () {
-    // Two orphans side by side in different colors, each threshold-small:
-    // [3][1][2][3] row in a field of 3 — 1 sees neighbors 3,3,3,2 → 3;
-    // 2 sees 1(original),3,3,3 → 3.
+  test('adjacent orphans of different colors both merge into the field', () {
     final g = grid(4, 3, [3, 3, 3, 3, 3, 1, 2, 3, 3, 3, 3, 3]);
     expect(removeOrphans(g, 2).cells, List.filled(12, 3));
+  });
+
+  test('checkerboard is cleaned, not inverted', () {
+    final g = grid(4, 4, [
+      for (var y = 0; y < 4; y++)
+        for (var x = 0; x < 4; x++) (x + y).isEven ? 1 : 2,
+    ]);
+    final out = removeOrphans(g, 2);
+    // No single-cell components may remain.
+    for (var y = 0; y < 4; y++) {
+      for (var x = 0; x < 4; x++) {
+        final v = out.at(x, y);
+        final same = [
+          if (x > 0) out.at(x - 1, y),
+          if (x < 3) out.at(x + 1, y),
+          if (y > 0) out.at(x, y - 1),
+          if (y < 3) out.at(x, y + 1),
+        ].any((n) => n == v);
+        expect(same, isTrue, reason: 'orphan left at ($x,$y)');
+      }
+    }
   });
 }

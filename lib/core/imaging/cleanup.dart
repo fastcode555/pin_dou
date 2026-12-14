@@ -2,39 +2,52 @@ import 'dart:typed_data';
 
 import '../grid/bead_grid.dart';
 
+List<int> _neighbors(int i, int w, int h) {
+  final x = i % w, y = i ~/ w;
+  return [
+    if (x > 0) i - 1,
+    if (x < w - 1) i + 1,
+    if (y > 0) i - w,
+    if (y < h - 1) i + w,
+  ];
+}
+
 /// Recolors every 4-connected same-color component smaller than [threshold]
 /// to the most frequent non-empty, different color among its outer
 /// 4-neighbours (ties → smaller cell value). Components with no such
-/// neighbour are left alone. Neighbours are read from the original grid.
+/// neighbour are left alone.
+///
+/// Components are processed in row-major order of their first cell and
+/// written back immediately, so later components see earlier merges
+/// (a checkerboard collapses instead of swapping colors). Deterministic.
 BeadGrid removeOrphans(BeadGrid g, int threshold) {
   final out = g.copy();
   if (threshold <= 1) return out;
   final w = g.width, h = g.height;
-  final src = g.cells;
+  final cells = out.cells;
   final visited = Uint8List(w * h);
+  // Per-component stamp so a flood can pass through cells recolored earlier.
+  final stamp = Int32List(w * h);
+  var compId = 0;
   final component = <int>[];
   final stack = <int>[];
 
-  for (var start = 0; start < src.length; start++) {
-    if (visited[start] == 1 || src[start] == 0) continue;
-    final color = src[start];
+  for (var start = 0; start < cells.length; start++) {
+    if (visited[start] == 1 || cells[start] == 0) continue;
+    final color = cells[start];
+    compId++;
     component.clear();
     stack
       ..clear()
       ..add(start);
-    visited[start] = 1;
+    stamp[start] = compId;
     while (stack.isNotEmpty) {
       final i = stack.removeLast();
       component.add(i);
-      final x = i % w, y = i ~/ w;
-      for (final j in [
-        if (x > 0) i - 1,
-        if (x < w - 1) i + 1,
-        if (y > 0) i - w,
-        if (y < h - 1) i + w,
-      ]) {
-        if (visited[j] == 0 && src[j] == color) {
-          visited[j] = 1;
+      visited[i] = 1;
+      for (final j in _neighbors(i, w, h)) {
+        if (stamp[j] != compId && cells[j] == color) {
+          stamp[j] = compId;
           stack.add(j);
         }
       }
@@ -43,14 +56,8 @@ BeadGrid removeOrphans(BeadGrid g, int threshold) {
 
     final votes = <int, int>{};
     for (final i in component) {
-      final x = i % w, y = i ~/ w;
-      for (final j in [
-        if (x > 0) i - 1,
-        if (x < w - 1) i + 1,
-        if (y > 0) i - w,
-        if (y < h - 1) i + w,
-      ]) {
-        final v = src[j];
+      for (final j in _neighbors(i, w, h)) {
+        final v = cells[j];
         if (v != 0 && v != color) votes[v] = (votes[v] ?? 0) + 1;
       }
     }
@@ -63,7 +70,7 @@ BeadGrid removeOrphans(BeadGrid g, int threshold) {
       }
     }
     for (final i in component) {
-      out.cells[i] = best;
+      cells[i] = best;
     }
   }
   return out;

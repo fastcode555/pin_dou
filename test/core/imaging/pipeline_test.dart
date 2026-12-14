@@ -102,6 +102,33 @@ void main() {
     expect(g.filledCount, 169);
   });
 
+  test('small pixel-art source keeps its colors when cell edges do not align', () {
+    // 20x20, 4 diagonal stripes of exact MARD colors → 104 cells (5.2 cells/px).
+    final codes = ['A1', 'B5', 'C7', 'F5'];
+    final colors = [
+      for (final c in codes)
+        () {
+          final pc = mard.colors[mard.indexOfCode(c)];
+          return [pc.r, pc.g, pc.b, 255];
+        }(),
+    ];
+    final src = img(20, 20, [
+      for (var y = 0; y < 20; y++)
+        for (var x = 0; x < 20; x++) colors[((x + y) ~/ 5) % 4],
+    ]);
+    final g = Pipeline().run(input(src, cartoon, w: 104, h: 104));
+    expect(g.usedIndices, {for (final c in codes) mard.indexOfCode(c)});
+  });
+
+  test('dithered output is not rewritten by orphan cleanup', () {
+    final p = ProcessParams.forPreset(Preset.portrait).copyWith(dither: true);
+    final src = synthetic(300, 300);
+    final withCleanup = Pipeline().run(input(src, p, w: 52, h: 52));
+    final noCleanup = Pipeline()
+        .run(input(src, p.copyWith(orphanThreshold: 1), w: 52, h: 52));
+    expect(withCleanup.cells, noCleanup.cells);
+  });
+
   test('workScaleFor', () {
     expect(workScaleFor(104, 104), 4);
     expect(workScaleFor(312, 312), 4);

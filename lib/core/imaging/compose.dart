@@ -42,6 +42,14 @@ double _origin(double drawn, int out, double offset, GridAlign align) {
   return align == GridAlign.center ? (out - drawn) / 2 : 0;
 }
 
+/// Output pixels per source pixel when placing [src] on [outW]×[outH] per [c].
+double composeScale(RgbaImage src, Composition c, int outW, int outH) {
+  final base = c.fit == FitMode.cover
+      ? math.max(outW / src.width, outH / src.height)
+      : math.min(outW / src.width, outH / src.height);
+  return base * c.zoom.clamp(1.0, 8.0);
+}
+
 /// Places [src] onto an [outW]×[outH] canvas per [c]. Pixels outside the
 /// image are transparent. Downscaling averages the covered source area
 /// (alpha-weighted); upscaling uses nearest neighbour.
@@ -50,10 +58,7 @@ RgbaImage composeToWork(RgbaImage src, Composition c, int outW, int outH) {
   if (src.width == 0 || src.height == 0) return RgbaImage(outW, outH, out);
 
   final sw = src.width, sh = src.height;
-  final base = c.fit == FitMode.cover
-      ? math.max(outW / sw, outH / sh)
-      : math.min(outW / sw, outH / sh);
-  final s = base * c.zoom.clamp(1.0, 8.0);
+  final s = composeScale(src, c, outW, outH);
   final dw = sw * s, dh = sh * s;
   final x0 = _origin(dw, outW, c.offsetX, c.align);
   final y0 = _origin(dh, outH, c.offsetY, c.align);
