@@ -1,0 +1,145 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pin_dou/core/boards/board_layout.dart';
+import 'package:pin_dou/core/boards/sizing.dart';
+import 'package:pin_dou/core/imaging/compose.dart';
+import 'package:pin_dou/core/imaging/raster.dart';
+import 'package:pin_dou/features/common/format.dart';
+import 'package:pin_dou/features/common/image_codec.dart';
+import 'package:pin_dou/features/create/draft.dart';
+
+import '../helpers/app_harness.dart';
+import '../helpers/images.dart';
+
+void main() {
+  late TestEnv env;
+
+  setUp(() {
+    Debouncer.instance.resetForTest();
+    env = TestEnv();
+  });
+
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 3; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await t.pumpAndSettle();
+    }
+  }
+
+  Future<void> tap(WidgetTester t, Finder f) async {
+    Debouncer.instance.resetForTest();
+    await t.tap(f);
+    await settle(t);
+  }
+
+  ProviderContainer container(WidgetTester t) =>
+      ProviderScope.containerOf(t.element(find.byType(Scaffold).first));
+
+  Draft draft(WidgetTester t) => container(t).read(draftProvider)!;
+
+  Future<void> openSize(WidgetTester t, RgbaImage img) async {
+    await t.binding.setSurfaceSize(const Size(800, 1400));
+    await t.pumpWidget(env.app());
+    await settle(t);
+    final c = container(t);
+    final png = (await t.runAsync(() => encodePng(img)))!;
+    // start() waits on the settings stream, which lives in the test's fake-async zone:
+    // call it there and pump, rather than awaiting it inside runAsync.
+    final started = c.read(draftProvider.notifier).start(source: img, sourcePng: png);
+    await settle(t);
+    await started;
+    GoRouter.of(t.element(find.byType(Scaffold).first)).push('/create/size');
+    await settle(t);
+  }
+
+  Future<void> tearDownApp(WidgetTester t) async {
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(env.dispose);
+    await t.binding.setSurfaceSize(null);
+  }
+
+  testWidgets('shows grid size, finished size and bead estimate', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    expect(find.text('尺寸与构图'), findsOneWidget);
+    expect(find.text('52 × 52 格'), findsOneWidget);
+    expect(find.text('成品约 13.2 × 13.2 cm（含收缩）'), findsOneWidget);
+    expect(find.text('预计 ~2,704 颗'), findsOneWidget);
+    expect(find.text('照片建议 ≥ 104 格'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('steppers change blocks and stop at the limit', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await tap(t, find.byKey(const Key('cols-plus')));
+    expect(find.text('104 × 52 格'), findsOneWidget);
+    expect(find.text('照片建议 ≥ 104 格'), findsNothing);
+    await tap(t, find.text('104 钉'));
+    for (var i = 0; i < 4; i++) {
+      await tap(t, find.byKey(const Key('cols-plus')));
+    }
+    expect(draft(t).cols, 3);
+    expect(find.text('312 × 104 格'), findsOneWidget);
+    expect(t.widget<IconButton>(find.byKey(const Key('cols-plus'))).onPressed, isNull);
+    expect(t.widget<IconButton>(find.byKey(const Key('rows-minus'))).onPressed, isNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('width mode computes blocks and clamps', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await tap(t, find.text('按宽度'));
+    await t.enterText(find.byKey(const Key('width-input')), '30');
+    await tap(t, find.text('应用'));
+    final expected = layoutForWidth(
+        widthCm: 30, type: BoardType.pegs52, imageAspect: 4 / 3, pitchMm: 2.6, shrinkPct: 2.5);
+    expect((draft(t).cols, draft(t).rows), (expected.cols, expected.rows));
+    expect(find.text('${expected.gridWidth} × ${expected.gridHeight} 格'), findsOneWidget);
+
+    await t.enterText(find.byKey(const Key('width-input')), '500');
+    await tap(t, find.text('应用'));
+    expect(find.text('已达上限 6×6 块'), findsOneWidget);
+    expect(find.text('312 × 312 格'), findsOneWidget);
+
+    for (final bad in ['0', '-2', 'abc']) {
+      await t.enterText(find.byKey(const Key('width-input')), bad);
+      await tap(t, find.text('应用'));
+      expect(find.text('请输入大于 0 的宽度'), findsOneWidget, reason: bad);
+      expect(find.text('312 × 312 格'), findsOneWidget, reason: bad);
+    }
+    await tearDownApp(t);
+  });
+
+  testWidgets('contain mode lowers the estimate and shows align options', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    expect(find.text('左上'), findsNothing);
+    await tap(t, find.text('完整放入'));
+    expect(find.text('居中'), findsOneWidget);
+    expect(find.text('左上'), findsOneWidget);
+    expect(draft(t).composition.fit, FitMode.contain);
+    final n = estimateBeadCount(400, 300, const Composition(fit: FitMode.contain), 52, 52);
+    expect(find.text('预计 ~${formatThousands(n)} 颗'), findsOneWidget);
+    await tap(t, find.text('左上'));
+    expect(draft(t).composition.align, GridAlign.topLeft);
+    await tearDownApp(t);
+  });
+
+  testWidgets('dragging the preview pans the composition', (t) async {
+    await openSize(t, solidImage(400, 200, 0xFF336699));
+    expect((draft(t).cols, draft(t).rows), (2, 1));
+    await tap(t, find.byKey(const Key('cols-minus'))); // 1×1 so the 2:1 image overflows sideways
+    await t.drag(find.byKey(const Key('composition-preview')), const Offset(-40, 0));
+    await settle(t);
+    expect(draft(t).composition.offsetX, greaterThan(0));
+    expect(draft(t).composition.offsetY, 0);
+    await tearDownApp(t);
+  });
+
+  testWidgets('next goes to generate page', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await tap(t, find.text('下一步'));
+    expect(find.text('生成图纸'), findsOneWidget);
+    await tearDownApp(t);
+  });
+}

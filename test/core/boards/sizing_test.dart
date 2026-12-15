@@ -33,4 +33,18 @@ void main() {
         () => layoutForWidth(widthCm: 200, type: BoardType.pegs52, imageAspect: 1),
         throwsArgumentError);
   });
+
+  test('blocksForWidth returns unclamped counts', () {
+    final b = blocksForWidth(widthCm: 500, type: BoardType.pegs52, imageAspect: 4 / 3);
+    expect((b.cols, b.rows), (38, 29));
+    final small = blocksForWidth(widthCm: 30, type: BoardType.pegs52, imageAspect: 4 / 3);
+    expect((small.cols, small.rows), (3, 3));
+  });
+
+  test('blocksForWidth rejects non-positive and NaN', () {
+    for (final w in [0.0, -1.0, double.nan, double.infinity]) {
+      expect(() => blocksForWidth(widthCm: w, type: BoardType.pegs52, imageAspect: 1),
+          throwsArgumentError, reason: '$w');
+    }
+  });
 }

@@ -24,3 +24,14 @@ String paletteLabel(String paletteId) => paletteId.replaceAll('-', ' ').toUpperC
 
 /// Default name for a new project: `拼豆 2026-12-15`.
 String defaultProjectName(DateTime now) => '拼豆 ${formatDate(now)}';
+
+/// `10816` → `10,816`
+String formatThousands(int n) {
+  final digits = n.abs().toString();
+  final b = StringBuffer(n < 0 ? '-' : '');
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) b.write(',');
+    b.write(digits[i]);
+  }
+  return b.toString();
+}

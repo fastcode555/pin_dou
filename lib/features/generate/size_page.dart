@@ -1,10 +1,248 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_tailwind/flutter_tailwind.dart';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
-/// F3: board size and composition. Filled in by the size-page task.
-class SizePage extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tailwind/flutter_tailwind.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/providers.dart';
+import '../../core/boards/board_layout.dart';
+import '../../core/boards/sizing.dart';
+import '../../core/imaging/compose.dart';
+import '../../core/imaging/raster.dart';
+import '../../data/settings_repository.dart';
+import '../../res/tailwind_ext.dart';
+import '../common/format.dart';
+import '../common/image_codec.dart';
+import '../create/draft.dart';
+import 'composition_preview.dart';
+
+/// F3: board type and count (by boards or by finished width) plus composition.
+class SizePage extends ConsumerStatefulWidget {
   const SizePage({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: '尺寸与构图'.text.f18.medium.mk));
+  ConsumerState<SizePage> createState() => _SizePageState();
+}
+
+class _SizePageState extends ConsumerState<SizePage> {
+  final _width = TextEditingController();
+  bool _byWidth = false;
+  String? _widthError;
+  String? _limitNote;
+  RgbaImage? _imageFor;
+  ui.Image? _image;
+
+  @override
+  void dispose() {
+    _width.dispose();
+    _image?.dispose();
+    super.dispose();
+  }
+
+  void _ensureImage(RgbaImage source) {
+    if (identical(source, _imageFor)) return;
+    _imageFor = source;
+    rgbaToUiImage(source).then((img) {
+      if (!mounted || !identical(source, _imageFor)) {
+        img.dispose();
+        return;
+      }
+      setState(() {
+        _image?.dispose();
+        _image = img;
+      });
+    });
+  }
+
+  void _applyWidth(Draft d, AppSettings s) {
+    final v = double.tryParse(_width.text.trim());
+    if (v == null || !(v > 0) || !v.isFinite) {
+      setState(() {
+        _widthError = '请输入大于 0 的宽度';
+        _limitNote = null;
+      });
+      return;
+    }
+    final b = blocksForWidth(
+      widthCm: v,
+      type: d.board,
+      imageAspect: d.source.width / d.source.height,
+      pitchMm: s.pitchMm,
+      shrinkPct: s.shrinkPct,
+    );
+    final max = d.board.maxPerSide;
+    final cols = math.min(b.cols, max), rows = math.min(b.rows, max);
+    setState(() {
+      _widthError = null;
+      _limitNote = (cols != b.cols || rows != b.rows) ? '已达上限 $cols×$rows 块' : null;
+    });
+    ref.read(draftProvider.notifier).setBlocks(cols, rows);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = ref.watch(draftProvider);
+    if (d == null) return const _NoDraft();
+    _ensureImage(d.source);
+    final s = ref.watch(settingsProvider).valueOrNull ?? AppSettings.defaults;
+    final notifier = ref.read(draftProvider.notifier);
+    final layout = d.layout;
+    final gw = layout.gridWidth, gh = layout.gridHeight;
+    final wCm = finishedSizeCm(gw, pitchMm: s.pitchMm, shrinkPct: s.shrinkPct);
+    final hCm = finishedSizeCm(gh, pitchMm: s.pitchMm, shrinkPct: s.shrinkPct);
+    final beads = estimateBeadCount(d.source.width, d.source.height, d.composition, gw, gh);
+
+    return Scaffold(
+      appBar: AppBar(title: '尺寸与构图'.text.f18.medium.mk),
+      body: column.crossStretch.children([
+        container.ph16.pt12.pb8.child(CompositionPreview(
+          key: const Key('composition-preview'),
+          image: _image,
+          srcW: d.source.width,
+          srcH: d.source.height,
+          layout: layout,
+          composition: d.composition,
+          onChanged: notifier.setComposition,
+        )),
+        container.ph16.child(
+          '拖动选取保留区域，双指缩放'.text.inkSub.f12.center.mk,
+        ),
+        container.expanded.child(SingleChildScrollView(
+          child: column.crossStart.p16.spacing12.children([
+            _StatsCard(gw: gw, gh: gh, wCm: wCm, hCm: hCm, beads: beads),
+            '板型'.text.inkSub.f13.mk,
+            SegmentedButton<BoardType>(
+              segments: [
+                for (final b in BoardType.values) ButtonSegment(value: b, label: '${b.pegs} 钉'.text.mk),
+              ],
+              selected: {d.board},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => notifier.setBoard(v.single),
+            ),
+            '方式'.text.inkSub.f13.mk,
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: false, label: '按板数'.text.mk),
+                ButtonSegment(value: true, label: '按宽度'.text.mk),
+              ],
+              selected: {_byWidth},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => setState(() => _byWidth = v.single),
+            ),
+            if (_byWidth) _widthRow(d, s) else _stepperRow(d),
+            if (_limitNote != null) _limitNote!.text.danger.f13.mk,
+            '构图'.text.inkSub.f13.mk,
+            SegmentedButton<FitMode>(
+              segments: [
+                ButtonSegment(value: FitMode.cover, label: '铺满'.text.mk),
+                ButtonSegment(value: FitMode.contain, label: '完整放入'.text.mk),
+              ],
+              selected: {d.composition.fit},
+              showSelectedIcon: false,
+              // Switching mode starts from a centred, unzoomed placement.
+              onSelectionChanged: (v) =>
+                  notifier.setComposition(Composition(fit: v.single, align: d.composition.align)),
+            ),
+            if (d.composition.fit == FitMode.contain)
+              SegmentedButton<GridAlign>(
+                segments: [
+                  ButtonSegment(value: GridAlign.center, label: '居中'.text.mk),
+                  ButtonSegment(value: GridAlign.topLeft, label: '左上'.text.mk),
+                ],
+                selected: {d.composition.align},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => notifier.setComposition(d.composition.copyWith(align: v.single)),
+              ),
+          ]),
+        )),
+      ]),
+      bottomNavigationBar: SafeArea(
+        child: container.ph16.pv8.child(
+          FilledButton(
+            onPressed: () => context.push('/create/generate'),
+            child: '下一步'.text.mk,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _stepperRow(Draft d) {
+    final n = ref.read(draftProvider.notifier);
+    final max = d.board.maxPerSide;
+    Widget stepper(String label, String key, int value, void Function(int) set) => row.spacing4.children([
+          label.text.ink.f15.mk,
+          IconButton(
+            key: Key('$key-minus'),
+            onPressed: value > 1 ? () => set(value - 1) : null,
+            icon: const Icon(Icons.remove_circle_outline),
+          ),
+          '$value'.text.ink.f16.medium.mk,
+          IconButton(
+            key: Key('$key-plus'),
+            onPressed: value < max ? () => set(value + 1) : null,
+            icon: const Icon(Icons.add_circle_outline),
+          ),
+        ]);
+    return row.spacing16.children([
+      stepper('横', 'cols', d.cols, (v) => n.setBlocks(v, d.rows)),
+      stepper('竖', 'rows', d.rows, (v) => n.setBlocks(d.cols, v)),
+      '块'.text.inkSub.f14.mk,
+    ]);
+  }
+
+  Widget _widthRow(Draft d, AppSettings s) => row.crossStart.spacing8.children([
+        Expanded(
+          child: TextField(
+            key: const Key('width-input'),
+            controller: _width,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: '成品宽度',
+              suffixText: 'cm',
+              errorText: _widthError,
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _applyWidth(d, s),
+          ),
+        ),
+        FilledButton(onPressed: () => _applyWidth(d, s), child: '应用'.text.mk),
+      ]);
+}
+
+class _StatsCard extends StatelessWidget {
+  final int gw;
+  final int gh;
+  final double wCm;
+  final double hCm;
+  final int beads;
+
+  const _StatsCard({required this.gw, required this.gh, required this.wCm, required this.hCm, required this.beads});
+
+  @override
+  Widget build(BuildContext context) => container.card.rounded12.p12.wInfinity.child(
+        column.crossStart.spacing4.children([
+          '$gw × $gh 格'.text.ink.f18.bold.mk,
+          '成品约 ${wCm.toStringAsFixed(1)} × ${hCm.toStringAsFixed(1)} cm（含收缩）'.text.ink.f14.mk,
+          '预计 ~${formatThousands(beads)} 颗'.text.ink.f14.mk,
+          if (math.max(gw, gh) < 104) '照片建议 ≥ 104 格'.text.inkSub.f13.mk,
+        ]),
+      );
+}
+
+/// Shown when the page is reached without a draft (e.g. after the app was killed).
+class _NoDraft extends StatelessWidget {
+  const _NoDraft();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(),
+        body: container.center.child(column.min.spacing12.children([
+          '没有正在新建的作品'.text.inkSub.f14.mk,
+          FilledButton(onPressed: () => context.go('/projects'), child: '回到作品列表'.text.mk),
+        ])),
+      );
 }

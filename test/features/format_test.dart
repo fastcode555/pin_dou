@@ -23,4 +23,11 @@ void main() {
     expect(paletteLabel('mard-221'), 'MARD 221');
     expect(paletteLabel('mard-291'), 'MARD 291');
   });
+
+  test('formatThousands', () {
+    expect(formatThousands(10816), '10,816');
+    expect(formatThousands(999), '999');
+    expect(formatThousands(1234567), '1,234,567');
+    expect(formatThousands(0), '0');
+  });
 }

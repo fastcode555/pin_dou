@@ -8,6 +8,24 @@ double finishedSizeCm(int cells,
         {double pitchMm = defaultPitchMm, double shrinkPct = defaultShrinkPct}) =>
     cells * pitchMm * (1 - shrinkPct / 100) / 10;
 
+/// Board counts whose finished width reaches [widthCm]; rows follow
+/// [imageAspect] (width / height). Not clamped to [BoardType.maxPerSide].
+({int cols, int rows}) blocksForWidth({
+  required double widthCm,
+  required BoardType type,
+  required double imageAspect,
+  double pitchMm = defaultPitchMm,
+  double shrinkPct = defaultShrinkPct,
+}) {
+  if (!(widthCm > 0) || !widthCm.isFinite || !(imageAspect > 0) || !imageAspect.isFinite) {
+    throw ArgumentError('widthCm and imageAspect must be positive');
+  }
+  final boardMm = type.pegs * pitchMm * (1 - shrinkPct / 100);
+  final cols = (widthCm * 10 / boardMm).ceil().clamp(1, 1 << 30);
+  final rows = (cols / imageAspect).ceil().clamp(1, 1 << 30);
+  return (cols: cols, rows: rows);
+}
+
 /// Smallest board grid whose finished width reaches [widthCm]; rows follow
 /// [imageAspect] (width / height). Throws [ArgumentError] past the board limit.
 BoardLayout layoutForWidth({
@@ -17,11 +35,7 @@ BoardLayout layoutForWidth({
   double pitchMm = defaultPitchMm,
   double shrinkPct = defaultShrinkPct,
 }) {
-  if (widthCm <= 0 || imageAspect <= 0) {
-    throw ArgumentError('widthCm and imageAspect must be positive');
-  }
-  final boardMm = type.pegs * pitchMm * (1 - shrinkPct / 100);
-  final cols = (widthCm * 10 / boardMm).ceil().clamp(1, 1 << 30);
-  final rows = (cols / imageAspect).ceil().clamp(1, 1 << 30);
-  return BoardLayout(type, cols: cols, rows: rows);
+  final b = blocksForWidth(
+      widthCm: widthCm, type: type, imageAspect: imageAspect, pitchMm: pitchMm, shrinkPct: shrinkPct);
+  return BoardLayout(type, cols: b.cols, rows: b.rows);
 }
