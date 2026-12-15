@@ -1,2 +1,3 @@
 tags:
-  perf: {}
+  perf:
+    skip: "性能测试：flutter test --tags perf --run-skipped"

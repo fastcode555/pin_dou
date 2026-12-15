@@ -1,16 +1,28 @@
-# pin_dou
+# 拼豆图纸（pin_dou）
 
-A new Flutter project.
+把图片转换成 2.6mm 拼豆图纸、按方板分板的 Flutter App（iOS / Android，自用）。
 
-## Getting Started
+设计文档：`docs/superpowers/specs/2026-12-14-pindou-app-design.md`
+开发路线图：`docs/superpowers/plans/2026-12-14-pindou-roadmap.md`
 
-This project is a starting point for a Flutter application.
+## 准备
 
-A few resources to get you started if this is your first Flutter project:
+UI 依赖本地库 [flutter_tailwind](https://github.com/fastcode555/flutter_tailwind)（路径依赖），需克隆到本仓库的同级目录：
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```bash
+git clone https://github.com/fastcode555/flutter_tailwind.git ../flutter_tailwind
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs   # 生成 drift 代码
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 运行与测试
+
+```bash
+flutter run
+flutter test                                   # 单元与组件测试（性能测试默认跳过）
+flutter test --tags perf --run-skipped         # 性能测试
+```
+
+## 数据来源
+
+色卡数据来自 [HansBug/pindou-color-data](https://github.com/HansBug/pindou-color-data)（MIT），见 `tool/palette_src/`。
