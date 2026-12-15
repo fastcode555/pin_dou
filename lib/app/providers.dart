@@ -2,8 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/color_override_repository.dart';
 import '../data/db/app_database.dart';
+import '../data/inventory_repository.dart';
 import '../data/project_store.dart';
+import '../data/settings_repository.dart';
 
 /// App documents directory; overridden in main() and in tests.
 final storageRootProvider = Provider<Directory>((ref) => throw UnimplementedError());
@@ -16,3 +19,21 @@ final projectStoreProvider = Provider<ProjectStore>(
 
 final projectsProvider = StreamProvider<List<ProjectSummary>>(
     (ref) => ref.watch(projectStoreProvider).watchAll());
+
+final inventoryRepositoryProvider =
+    Provider<InventoryRepository>((ref) => InventoryRepository(ref.watch(appDatabaseProvider)));
+
+final settingsRepositoryProvider =
+    Provider<SettingsRepository>((ref) => SettingsRepository(ref.watch(appDatabaseProvider)));
+
+final colorOverrideRepositoryProvider = Provider<ColorOverrideRepository>(
+    (ref) => ColorOverrideRepository(ref.watch(appDatabaseProvider)));
+
+final settingsProvider =
+    StreamProvider<AppSettings>((ref) => ref.watch(settingsRepositoryProvider).watch());
+
+final inventoryProvider = StreamProvider.family<Map<String, InventoryEntry>, String>(
+    (ref, paletteId) => ref.watch(inventoryRepositoryProvider).watch(paletteId));
+
+final colorOverridesProvider = StreamProvider.family<Map<String, String>, String>(
+    (ref, paletteId) => ref.watch(colorOverrideRepositoryProvider).watch(paletteId));
