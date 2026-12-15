@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pin_dou/app/app.dart';
@@ -11,6 +12,12 @@ import 'package:pin_dou/data/db/app_database.dart';
 
 /// Temp storage root + in-memory database for tests.
 class TestEnv {
+  TestEnv() {
+    // rootBundle caches asset futures globally; one created in an earlier test's fake-async
+    // zone never completes in the next test.
+    rootBundle.clear();
+  }
+
   final Directory root = Directory.systemTemp.createTempSync('pindou_test_');
   // closeStreamsSynchronously: otherwise db.close() waits on fake-async timers in widget tests.
   final AppDatabase db = _openDb();

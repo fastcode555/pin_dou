@@ -18,4 +18,9 @@ void main() {
     expect(formatDate(DateTime(2026, 1, 5, 23)), '2026-01-05');
     expect(formatDate(DateTime(2026, 12, 15)), '2026-12-15');
   });
+
+  test('paletteLabel', () {
+    expect(paletteLabel('mard-221'), 'MARD 221');
+    expect(paletteLabel('mard-291'), 'MARD 291');
+  });
 }

@@ -18,3 +18,6 @@ String formatBoardSummary({
   final h = finishedSizeCm(board.pegs * rows, pitchMm: pitchMm, shrinkPct: shrinkPct);
   return '$cols×$rows 块 · ${board.pegs} 钉 · ${w.toStringAsFixed(1)}×${h.toStringAsFixed(1)} cm';
 }
+
+/// `mard-221` → `MARD 221`
+String paletteLabel(String paletteId) => paletteId.replaceAll('-', ' ').toUpperCase();
