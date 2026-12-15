@@ -15,6 +15,8 @@ flutter pub get
 dart run build_runner build --delete-conflicting-outputs   # 生成 drift 代码
 ```
 
+flutter_tailwind 需不早于提交 `b7dfcd4`（图片无穷尺寸修复、`click(debounce:)`、导出 `Debouncer`）。
+
 ## 运行与测试
 
 ```bash
