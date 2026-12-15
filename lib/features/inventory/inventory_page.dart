@@ -130,7 +130,7 @@ class _Swatch extends StatelessWidget {
             ])),
             (count == null ? color.code : '${color.code}·$count').text.ink.f11.maxLine1.ellipsis.mk,
           ]),
-        ).click(onTap: onTap, onLongPress: onLongPress);
+        ).click(onTap: onTap, onLongPress: onLongPress, debounce: false);
   }
 }
 

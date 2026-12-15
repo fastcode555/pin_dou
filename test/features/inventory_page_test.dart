@@ -55,6 +55,19 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('rapid taps on different swatches are all recorded', (t) async {
+    await openInventory(t);
+    // No debounce reset between taps: logging inventory means ticking many swatches quickly.
+    await t.tap(find.byKey(const Key('swatch-A1')));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tap(find.byKey(const Key('swatch-A2')));
+    await settle(t);
+    expect(find.byKey(const Key('owned-A1')), findsOneWidget);
+    expect(find.byKey(const Key('owned-A2')), findsOneWidget);
+    expect(find.text('已拥有 2 / 221'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
   testWidgets('palettes keep separate inventories', (t) async {
     await openInventory(t);
     await tap(t, find.byKey(const Key('swatch-A1')));
