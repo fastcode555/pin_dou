@@ -7,13 +7,13 @@ import '../../app/providers.dart';
 import '../../core/boards/board_layout.dart';
 import '../../core/color/palette.dart';
 import '../../core/grid/bead_grid.dart';
-import '../../core/grid/grid_raster.dart';
 import '../../core/imaging/compose.dart';
 import '../../core/imaging/params.dart';
 import '../../core/imaging/raster.dart';
 import '../../data/project_store.dart';
 import '../common/format.dart';
 import '../common/image_codec.dart';
+import '../common/thumbnail.dart';
 
 /// An unsaved (or being re-tuned) project, kept in memory only.
 class Draft {
@@ -149,8 +149,7 @@ class DraftNotifier extends Notifier<Draft?> {
   Future<int> save({required BeadGrid grid, required Palette palette, String? name}) async {
     final d = state!;
     final store = ref.read(projectStoreProvider);
-    final cellPx = math.max(1, 320 ~/ math.max(grid.width, grid.height));
-    final thumb = await encodePng(gridToRaster(grid, palette, cellPx: cellPx));
+    final thumb = await thumbnailPng(grid, palette);
     final int id;
     var savedName = d.name;
     if (d.projectId != null) {

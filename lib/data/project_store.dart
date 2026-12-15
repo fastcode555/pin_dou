@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,7 @@ import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/boards/board_layout.dart';
+import '../core/boards/progress.dart';
 import '../core/grid/bead_grid.dart';
 import '../core/grid/grid_codec.dart';
 import '../core/imaging/compose.dart';
@@ -60,6 +62,41 @@ class ProjectSummary {
     required this.rows,
     required this.thumbnail,
   });
+}
+
+/// One project as the project, editor and bead pages need it.
+class ProjectInfo {
+  final int id;
+  final String name;
+  final String paletteId;
+  final BoardType board;
+  final int cols;
+  final int rows;
+  final bool hasManualEdits;
+  final BoardProgress progress;
+  final DateTime updatedAt;
+
+  const ProjectInfo({
+    required this.id,
+    required this.name,
+    required this.paletteId,
+    required this.board,
+    required this.cols,
+    required this.rows,
+    required this.hasManualEdits,
+    required this.progress,
+    required this.updatedAt,
+  });
+
+  BoardLayout get layout => progress.layout;
+}
+
+/// A project with its pattern loaded.
+class ProjectDetail {
+  final ProjectInfo info;
+  final BeadGrid grid;
+
+  const ProjectDetail(this.info, this.grid);
 }
 
 BoardType _boardFor(int pegs) =>
@@ -118,6 +155,27 @@ class ProjectStore {
             ),
         ]);
   }
+
+  /// The project's metadata as it changes; null once it is deleted. A row
+  /// whose boards are out of range is reported as an [ArgumentError].
+  Stream<ProjectInfo?> watchInfo(int id) =>
+      (db.select(db.projects)..where((t) => t.id.equals(id))).watchSingleOrNull().map((r) {
+        if (r == null) return null;
+        final board = BoardType.values.where((b) => b.pegs == r.boardPegs).firstOrNull ??
+            (throw ArgumentError.value(r.boardPegs, 'boardPegs', 'unknown board type'));
+        final layout = BoardLayout(board, cols: r.cols, rows: r.rows);
+        return ProjectInfo(
+          id: r.id,
+          name: r.name,
+          paletteId: r.paletteId,
+          board: board,
+          cols: r.cols,
+          rows: r.rows,
+          hasManualEdits: r.hasManualEdits,
+          progress: BoardProgress.fromJson(r.progressJson, layout),
+          updatedAt: r.updatedAt,
+        );
+      });
 
   Future<int> create({
     required String name,
@@ -180,30 +238,103 @@ class ProjectStore {
   /// Replaces the generated pattern. Progress no longer matches the new grid, so it is
   /// cleared (design §8.1); the source image is kept.
   Future<void> update(int id,
-      {required ProjectSetup setup, required BeadGrid grid, required Uint8List thumbnailPng}) async {
-    final row = await _row(id);
+      {required ProjectSetup setup, required BeadGrid grid, required Uint8List thumbnailPng}) {
+    return _replaceFiles(id, grid: grid, thumbnailPng: thumbnailPng, change: (row, now) {
+      return ProjectsCompanion(
+        paletteId: Value(setup.paletteId),
+        boardPegs: Value(setup.board.pegs),
+        cols: Value(setup.cols),
+        rows: Value(setup.rows),
+        paramsJson: Value(jsonEncode(paramsToJson(setup.params))),
+        compositionJson: Value(jsonEncode(compositionToJson(setup.composition))),
+        hasManualEdits: const Value(false),
+        progressJson: const Value('{}'),
+        updatedAt: Value(now),
+      );
+    });
+  }
+
+  /// Stores a hand-edited pattern of the same boards. Marks on cells that
+  /// changed are cleared; the rest of the progress is kept.
+  Future<void> saveEdits(int id, {required BeadGrid grid, required Uint8List thumbnailPng}) {
+    return _replaceFiles(id, grid: grid, thumbnailPng: thumbnailPng, change: (row, now) async {
+      final layout = BoardLayout(_boardFor(row.boardPegs), cols: row.cols, rows: row.rows);
+      var progress = BoardProgress.fromJson(row.progressJson, layout);
+      BeadGrid? old;
+      try {
+        old = decodeGrid(await _file(id, row.gridFile).readAsBytes());
+      } on Object {
+        old = null;
+      }
+      if (old == null || old.width != grid.width || old.height != grid.height) {
+        progress = BoardProgress(layout);
+      } else {
+        final before = old.cells, after = grid.cells;
+        progress.clearGridCells([
+          for (var i = 0; i < after.length; i++)
+            if (after[i] != before[i]) i,
+        ]);
+      }
+      return ProjectsCompanion(
+        hasManualEdits: const Value(true),
+        progressJson: Value(progress.toJson()),
+        updatedAt: Value(now),
+      );
+    });
+  }
+
+  /// Stores beading progress. The project keeps its place in the list:
+  /// marking beads is not editing it.
+  Future<void> saveProgress(int id, BoardProgress progress) =>
+      (db.update(db.projects)..where((t) => t.id.equals(id)))
+          .write(ProjectsCompanion(progressJson: Value(progress.toJson())));
+
+  /// Writes [grid] and [thumbnailPng] to new files, points the row at them
+  /// (plus [change]) in one transaction, then removes the old files. A
+  /// failure leaves the row and its old files as they were.
+  Future<void> _replaceFiles(
+    int id, {
+    required BeadGrid grid,
+    required Uint8List thumbnailPng,
+    required FutureOr<ProjectsCompanion> Function(Project row, DateTime now) change,
+  }) async {
     final now = _now();
-    // New thumbnail name: image caches key on the path and would keep showing
-    // the old picture.
-    var thumbName = 'thumb-${now.millisecondsSinceEpoch}.png';
-    if (thumbName == row.thumbnailFile) thumbName = 'thumb-${now.millisecondsSinceEpoch}-b.png';
-    await projectDir(id).create(recursive: true);
-    await _file(id, row.gridFile).writeAsBytes(encodeGrid(grid));
-    await _file(id, thumbName).writeAsBytes(thumbnailPng);
-    await (db.update(db.projects)..where((t) => t.id.equals(id))).write(ProjectsCompanion(
-      thumbnailFile: Value(thumbName),
-      paletteId: Value(setup.paletteId),
-      boardPegs: Value(setup.board.pegs),
-      cols: Value(setup.cols),
-      rows: Value(setup.rows),
-      paramsJson: Value(jsonEncode(paramsToJson(setup.params))),
-      compositionJson: Value(jsonEncode(compositionToJson(setup.composition))),
-      hasManualEdits: const Value(false),
-      progressJson: const Value('{}'),
-      updatedAt: Value(now),
-    ));
+    final stamp = now.millisecondsSinceEpoch;
+    // Fresh names: image caches key on the path, and a half-written grid
+    // never replaces the one the row points at.
+    String fresh(String base, String ext, String current) {
+      final name = '$base-$stamp.$ext';
+      return name == current ? '$base-$stamp-b.$ext' : name;
+    }
+
+    String? gridName, thumbName;
+    final Project old;
     try {
-      await _file(id, row.thumbnailFile).delete();
+      old = await db.transaction(() async {
+        final row = await _row(id);
+        final companion = await change(row, now);
+        final g = gridName = fresh('grid', 'bin', row.gridFile);
+        final t = thumbName = fresh('thumb', 'png', row.thumbnailFile);
+        await projectDir(id).create(recursive: true);
+        await _file(id, g).writeAsBytes(encodeGrid(grid));
+        await _file(id, t).writeAsBytes(thumbnailPng);
+        await (db.update(db.projects)..where((t) => t.id.equals(id)))
+            .write(companion.copyWith(gridFile: Value(g), thumbnailFile: Value(t)));
+        return row;
+      });
+    } catch (_) {
+      for (final name in [gridName, thumbName]) {
+        if (name != null) await _deleteQuietly(id, name);
+      }
+      rethrow;
+    }
+    await _deleteQuietly(id, old.gridFile);
+    await _deleteQuietly(id, old.thumbnailFile);
+  }
+
+  Future<void> _deleteQuietly(int id, String name) async {
+    try {
+      await _file(id, name).delete();
     } on FileSystemException {
       // Already gone: nothing to clean up.
     }

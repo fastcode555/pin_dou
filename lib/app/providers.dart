@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/color/palette.dart';
+import '../core/grid/bead_grid.dart';
 import '../core/imaging/generation.dart';
 import '../data/color_override_repository.dart';
 import '../data/db/app_database.dart';
@@ -24,6 +25,27 @@ final projectStoreProvider = Provider<ProjectStore>(
 
 final projectsProvider = StreamProvider<List<ProjectSummary>>(
     (ref) => ref.watch(projectStoreProvider).watchAll());
+
+/// A project with its pattern, following changes; null once deleted. The
+/// grid file is read again only when the project's updatedAt moves (marking
+/// progress does not move it). Fails when the grid does not fit the boards.
+final projectDetailProvider = StreamProvider.autoDispose.family<ProjectDetail?, int>((ref, id) {
+  final store = ref.watch(projectStoreProvider);
+  DateTime? loadedAt;
+  BeadGrid? grid;
+  return store.watchInfo(id).asyncMap((info) async {
+    if (info == null) return null;
+    var g = grid;
+    if (g == null || info.updatedAt != loadedAt) {
+      g = grid = await store.loadGrid(id);
+      loadedAt = info.updatedAt;
+    }
+    if (g.width != info.layout.gridWidth || g.height != info.layout.gridHeight) {
+      throw StateError('grid ${g.width}×${g.height} does not fit ${info.cols}×${info.rows} boards');
+    }
+    return ProjectDetail(info, g);
+  });
+});
 
 final inventoryRepositoryProvider =
     Provider<InventoryRepository>((ref) => InventoryRepository(ref.watch(appDatabaseProvider)));

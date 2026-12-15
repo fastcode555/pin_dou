@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pin_dou/core/boards/board_layout.dart';
+import 'package:pin_dou/core/boards/progress.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/core/imaging/compose.dart';
 import 'package:pin_dou/core/imaging/params.dart';
@@ -188,5 +189,119 @@ void main() {
     expect(list.first.id, id);
     expect(list.map((e) => e.id), contains(other));
   });
-}
 
+  Future<void> until(bool Function() done) async {
+    for (var i = 0; i < 200 && !done(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
+  Future<Project> row(int id) => (db.select(db.projects)..where((t) => t.id.equals(id))).getSingle();
+
+  List<String> filesOf(int id, String prefix) => [
+        for (final f in store.projectDir(id).listSync())
+          if (p.basename(f.path).startsWith(prefix)) p.basename(f.path),
+      ];
+
+  test('saveEdits stores the grid and marks the project as edited', () async {
+    final id = await create('小猫');
+    final info = store.watchInfo(id);
+    expect((await info.first)!.hasManualEdits, isFalse);
+    final oldThumb = (await row(id)).thumbnailFile;
+    final grid = BeadGrid(52, 52, 'mard-221')..set(1, 1, 9);
+    await store.saveEdits(id, grid: grid, thumbnailPng: Uint8List.fromList([7, 7]));
+    expect((await store.loadGrid(id)).cells, grid.cells);
+    expect((await info.first)!.hasManualEdits, isTrue);
+    final r = await row(id);
+    expect(r.thumbnailFile, isNot(oldThumb));
+    expect(File(p.join(store.projectDir(id).path, oldThumb)).existsSync(), isFalse);
+    expect(File(p.join(store.projectDir(id).path, r.thumbnailFile)).readAsBytesSync(), [7, 7]);
+  });
+
+  test('saveEdits clears marks only on changed cells', () async {
+    final id = await store.create(
+      name: '两块',
+      setup: testSetup(cols: 2),
+      sourcePng: tinyPng(),
+      grid: BeadGrid(104, 52, 'mard-221')..cells.fillRange(0, 104 * 52, 1),
+      thumbnailPng: tinyPng(),
+    );
+    final layout = BoardLayout(BoardType.pegs52, cols: 2, rows: 1);
+    await store.saveProgress(
+        id,
+        BoardProgress(layout)
+          ..setPlaced('A1', 0, true)
+          ..setPlaced('A1', 1, true)
+          ..setPlaced('A2', 0, true));
+    final grid = (await store.loadGrid(id))..set(0, 0, 2);
+    await store.saveEdits(id, grid: grid, thumbnailPng: tinyPng());
+    final progress = (await store.watchInfo(id).first)!.progress;
+    expect(progress.isPlaced('A1', 0), isFalse);
+    expect(progress.isPlaced('A1', 1), isTrue);
+    expect(progress.isPlaced('A2', 0), isTrue);
+  });
+
+  test('grid writes go to a new file and remove the old one', () async {
+    final id = await create('小猫');
+    expect(filesOf(id, 'grid'), ['grid.bin']);
+    final edited = BeadGrid(52, 52, 'mard-221')..set(2, 2, 3);
+    await store.saveEdits(id, grid: edited, thumbnailPng: tinyPng());
+    final afterEdit = (await row(id)).gridFile;
+    expect(afterEdit, isNot('grid.bin'));
+    expect(filesOf(id, 'grid'), [afterEdit]);
+    expect((await store.loadGrid(id)).cells, edited.cells);
+
+    final regenerated = BeadGrid(52, 52, 'mard-221')..set(4, 4, 6);
+    await store.update(id, setup: testSetup(), grid: regenerated, thumbnailPng: tinyPng());
+    final afterUpdate = (await row(id)).gridFile;
+    expect(afterUpdate, isNot(afterEdit));
+    expect(filesOf(id, 'grid'), [afterUpdate]);
+    expect(filesOf(id, 'thumb'), hasLength(1));
+    expect((await store.loadGrid(id)).cells, regenerated.cells);
+  });
+
+  test('saveProgress keeps the project where it is in the list', () async {
+    final first = await create('一');
+    final second = await create('二');
+    final before = await row(first);
+    await store.saveProgress(
+        first, BoardProgress(BoardLayout(BoardType.pegs52, cols: 1, rows: 1))..setPlaced('A1', 5, true));
+    final after = await row(first);
+    expect(after.updatedAt, before.updatedAt);
+    expect((await store.watchAll().first).map((e) => e.id), [second, first]);
+    expect((await store.watchInfo(first).first)!.progress.isPlaced('A1', 5), isTrue);
+  });
+
+  test('watchInfo describes the project', () async {
+    final id = await create('小猫');
+    final info = (await store.watchInfo(id).first)!;
+    expect(info.id, id);
+    expect(info.name, '小猫');
+    expect(info.paletteId, 'mard-221');
+    expect(info.board, BoardType.pegs52);
+    expect((info.cols, info.rows), (1, 1));
+    expect(info.layout.gridWidth, 52);
+    expect(info.progress.isEmpty, isTrue);
+  });
+
+  test('watchInfo emits null after delete', () async {
+    final id = await create('小猫');
+    final seen = <bool>[];
+    final sub = store.watchInfo(id).listen((i) => seen.add(i == null));
+    await until(() => seen.isNotEmpty);
+    await store.delete(id);
+    await until(() => seen.length == 2);
+    await sub.cancel();
+    expect(seen, [false, true]);
+  });
+
+  test('watchInfo reports a row with out-of-range boards as an error', () async {
+    final id = await create('坏的');
+    await (db.update(db.projects)..where((t) => t.id.equals(id)))
+        .write(const ProjectsCompanion(boardPegs: Value(104), cols: Value(5)));
+    await expectLater(store.watchInfo(id).first, throwsArgumentError);
+    await (db.update(db.projects)..where((t) => t.id.equals(id)))
+        .write(const ProjectsCompanion(boardPegs: Value(60), cols: Value(1)));
+    await expectLater(store.watchInfo(id).first, throwsArgumentError);
+  });
+}
