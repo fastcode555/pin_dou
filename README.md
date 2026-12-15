@@ -20,7 +20,7 @@ flutter_tailwind 需不早于提交 `b7dfcd4`（图片无穷尺寸修复、`clic
 ## 运行与测试
 
 ```bash
-flutter run
+flutter run                                    # 真机首次选图/拍照会请求相册、相机权限
 flutter test                                   # 单元与组件测试（性能测试默认跳过）
 flutter test --tags perf --run-skipped         # 性能测试
 ```
