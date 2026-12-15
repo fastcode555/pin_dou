@@ -7,9 +7,11 @@ import 'package:path/path.dart' as p;
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/data/project_store.dart';
 import 'package:pin_dou/features/import/import_page.dart';
+import 'package:pin_dou/features/projects/project_card.dart';
 
 import '../helpers/app_harness.dart';
 import '../helpers/fixtures.dart';
+import '../helpers/projects.dart';
 
 void main() {
   late TestEnv env;
@@ -60,6 +62,22 @@ void main() {
     await t.tap(find.byKey(const Key('new-project')), warnIfMissed: false);
     await settle(t);
     expect(find.byType(ImportPage, skipOffstage: false), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('tapping a card opens the project page', (t) async {
+    // Real images: the thumbnail decodes while the project page loads.
+    await t.runAsync(() => seedProject(env, name: '小猫'));
+    await pumpApp(t);
+    await settle(t);
+    Debouncer.instance.resetForTest();
+    // The card's centre: its name sits under the tab bar on this small screen.
+    await t.tap(find.byType(ProjectCard));
+    for (var i = 0; i < 6 && find.byKey(const Key('edit-pattern')).evaluate().isEmpty; i++) {
+      await settle(t);
+    }
+    expect(find.byKey(const Key('page-project')), findsOneWidget);
+    expect(find.byKey(const Key('edit-pattern')), findsOneWidget);
     await tearDownApp(t);
   });
 

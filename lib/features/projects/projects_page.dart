@@ -42,7 +42,7 @@ class ProjectsPage extends ConsumerWidget {
                   key: ValueKey(item.id),
                   project: item,
                   settings: settings,
-                  onTap: () => context.push('/project/${item.id}'),
+                  onTap: () => context.push('/projects/${item.id}'),
                   onMore: () => _showActions(context, ref, item),
                 ),
               ),

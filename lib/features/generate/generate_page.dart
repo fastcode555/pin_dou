@@ -166,7 +166,13 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
     final st = _scheduler.current;
     _ensurePattern(st);
 
-    final canSave = request != null && st.grid != null && !st.busy && identical(st.gridRequest, request) && !_saving;
+    // A re-tuned project saves only once something changed.
+    final canSave = request != null &&
+        st.grid != null &&
+        !st.busy &&
+        identical(st.gridRequest, request) &&
+        !_saving &&
+        (d.projectId == null || d.dirty);
     final shown = _patternRequest;
     final layout = d.layout;
     final notifier = ref.read(draftProvider.notifier);
@@ -242,8 +248,9 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
     }
     setState(() => _saving = true);
     final notifier = ref.read(draftProvider.notifier);
+    final int id;
     try {
-      await notifier.save(grid: grid, palette: palette, name: name);
+      id = await notifier.save(grid: grid, palette: palette, name: name);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -253,7 +260,7 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     _leaving = true;
-    context.go('/projects');
+    context.go('/projects/$id');
     notifier.clear();
     messenger.showSnackBar(SnackBar(content: '已保存'.text.mk));
   }

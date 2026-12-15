@@ -141,7 +141,7 @@ void main() {
     await tearDownApp(t);
   });
 
-  testWidgets('save new project asks for a name and lands on the list', (t) async {
+  testWidgets('saving a new project opens its page', (t) async {
     await openGenerate(t);
     await tap(t, find.text('保存'));
     expect(find.text('作品名称'), findsOneWidget);
@@ -151,7 +151,9 @@ void main() {
     await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '小熊');
     await tap(t, find.text('确定'));
     await settleUntilLeft(t);
+    await settle(t);
     expect(find.byType(GeneratePage), findsNothing);
+    expect(find.byKey(const Key('page-project')), findsOneWidget);
     expect(find.text('小熊'), findsOneWidget);
     expect(find.text('已保存'), findsOneWidget);
     expect(draft(t), isNull);

@@ -28,6 +28,7 @@ Future<int> seedProject(
   int rows = 1,
   BeadGrid? grid,
   BoardProgress? progress,
+  ProcessParams? params,
   bool sourceIsPng = true,
 }) async {
   final store = ProjectStore(env.db, env.root);
@@ -39,7 +40,7 @@ Future<int> seedProject(
       board: board,
       cols: cols,
       rows: rows,
-      params: ProcessParams.forPreset(Preset.cartoon),
+      params: params ?? ProcessParams.forPreset(Preset.cartoon),
       composition: const Composition(),
     ),
     sourcePng: sourceIsPng ? realPng : Uint8List.fromList([1, 2, 3]),
