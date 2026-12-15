@@ -17,7 +17,10 @@ class TestEnv {
   /// Replaces the photo picker; null keeps the real one (never reached in tests).
   final ImageImporter? importer;
 
-  TestEnv({this.importer}) {
+  /// Replaces the default synchronous [DirectGridGenerator] override.
+  final Override? generatorOverride;
+
+  TestEnv({this.importer, this.generatorOverride}) {
     // rootBundle caches asset futures globally; one created in an earlier test's fake-async
     // zone never completes in the next test.
     rootBundle.clear();
@@ -38,7 +41,7 @@ class TestEnv {
   List<Override> get overrides => [
         storageRootProvider.overrideWithValue(root),
         appDatabaseProvider.overrideWithValue(db),
-        gridGeneratorProvider.overrideWithValue(DirectGridGenerator()),
+        generatorOverride ?? gridGeneratorProvider.overrideWithValue(DirectGridGenerator()),
         if (importer != null) imageImporterProvider.overrideWithValue(importer!),
       ];
 

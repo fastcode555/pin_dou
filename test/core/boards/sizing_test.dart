@@ -47,4 +47,10 @@ void main() {
           throwsArgumentError, reason: '$w');
     }
   });
+
+  test('blocksForWidth clamps widths that overflow to infinity', () {
+    final b = blocksForWidth(widthCm: 1e308, type: BoardType.pegs52, imageAspect: 1);
+    expect(b.cols, greaterThan(6));
+    expect(b.rows, greaterThan(6));
+  });
 }

@@ -26,6 +26,8 @@ import 'param_panel.dart';
 
 /// F4/F5: the pattern regenerates in the background as parameters change;
 /// 保存 stores it as a new project or over the one being re-tuned.
+const _nothingOwnedHint = '库存里还没有这套色卡的颜色，先去「库存」勾选';
+
 class GeneratePage extends ConsumerStatefulWidget {
   /// 'size' when reached from the size step, which back returns to.
   final String? from;
@@ -88,6 +90,8 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
         for (var i = 0; i < palette.colors.length; i++)
           if (inventory[palette.colors[i].code]?.owned ?? false) i,
       ];
+      // Nothing to draw with: the status line tells the user what to do.
+      if (owned.isEmpty) return null;
     }
     final layout = d.layout;
     final r = GenerateRequest(
@@ -155,6 +159,9 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
     final paletteAsync = ref.watch(paletteProvider(d.paletteId));
     final inventory = ref.watch(inventoryProvider(d.paletteId)).valueOrNull;
     final request = _sync(d, paletteAsync.valueOrNull, inventory);
+    final nothingOwned = d.params.onlyOwned &&
+        inventory != null &&
+        paletteAsync.valueOrNull?.colors.any((c) => inventory[c.code]?.owned ?? false) == false;
     _ensureOriginal(d.source);
     final st = _scheduler.current;
     _ensurePattern(st);
@@ -191,7 +198,7 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
               gridW: shown?.gridWidth ?? layout.gridWidth,
               gridH: shown?.gridHeight ?? layout.gridHeight,
             )),
-            container.ph16.pt8.child(_status(st, paletteAsync)),
+            container.ph16.pt8.child(_status(st, paletteAsync, nothingOwned: nothingOwned)),
             container.expanded.child(SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               child: ParamPanel(
@@ -202,7 +209,7 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
                 onPaletteChanged: notifier.setPalette,
                 onNothingOwned: () => ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(content: '库存里还没有这套色卡的颜色，先去「库存」勾选'.text.mk)),
+                  ..showSnackBar(SnackBar(content: _nothingOwnedHint.text.mk)),
               ),
             )),
           ]),
@@ -216,8 +223,9 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
     );
   }
 
-  Widget _status(GenerationState st, AsyncValue<Palette> palette) {
+  Widget _status(GenerationState st, AsyncValue<Palette> palette, {required bool nothingOwned}) {
     if (palette.hasError) return '色卡加载失败：${palette.error}'.text.danger.f13.mk;
+    if (nothingOwned) return _nothingOwnedHint.text.danger.f13.mk;
     final error = st.error;
     if (error != null && !st.busy) return error.text.danger.f13.mk;
     final g = st.grid;

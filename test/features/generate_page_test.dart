@@ -8,12 +8,24 @@ import 'package:pin_dou/core/imaging/params.dart';
 import 'package:pin_dou/core/imaging/raster.dart';
 import 'package:pin_dou/data/inventory_repository.dart';
 import 'package:pin_dou/data/project_store.dart';
+import 'package:pin_dou/core/imaging/generation.dart';
+import 'package:pin_dou/features/common/format.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
 import 'package:pin_dou/features/generate/generate_page.dart';
 
 import '../helpers/app_harness.dart';
 import '../helpers/images.dart';
+
+class _SpyGenerator extends DirectGridGenerator {
+  bool disposed = false;
+
+  @override
+  Future<void> dispose() {
+    disposed = true;
+    return super.dispose();
+  }
+}
 
 void main() {
   late TestEnv env;
@@ -53,7 +65,8 @@ void main() {
 
   Draft? draft(WidgetTester t) => container(t).read(draftProvider);
 
-  Future<void> openGenerate(WidgetTester t, {RgbaImage? img, String route = '/create/generate'}) async {
+  /// A new draft reaches the generate page from the size step, as in the app.
+  Future<void> openGenerate(WidgetTester t, {RgbaImage? img, String route = '/create/generate?from=size'}) async {
     await t.binding.setSurfaceSize(const Size(800, 1700));
     await t.pumpWidget(env.app());
     await settle(t);
@@ -145,18 +158,36 @@ void main() {
     await tearDownApp(t);
   });
 
-  testWidgets('back with unsaved draft asks to discard', (t) async {
+  testWidgets('only-owned with nothing owned in the switched palette shows guidance', (t) async {
+    await t.runAsync(() => InventoryRepository(env.db).setOwned('mard-221', 'A1', true));
     await openGenerate(t);
-    await t.pageBack();
-    await settle(t);
-    expect(find.text('放弃这个新作品？'), findsOneWidget);
-    await tap(t, find.text('继续编辑'));
+    await tap(t, find.widgetWithText(SwitchListTile, '只用我有的颜色'));
+    expect(draft(t)!.params.onlyOwned, isTrue);
+    await tap(t, find.text(paletteLabel('mard-291')));
+    expect(draft(t)!.paletteId, 'mard-291');
+    expect(find.text('库存里还没有这套色卡的颜色，先去「库存」勾选'), findsOneWidget);
+    expect(find.textContaining('库存里没有该色卡的颜色'), findsNothing);
+    expect(saveButton(t).onPressed, isNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('leaving the last generate page releases the background generator', (t) async {
+    await t.runAsync(env.dispose);
+    final spy = _SpyGenerator();
+    env = TestEnv(
+      generatorOverride: gridGeneratorProvider.overrideWith((ref) {
+        ref.onDispose(spy.dispose);
+        return spy;
+      }),
+    );
+    await openGenerate(t, route: '/create/size');
+    await tap(t, find.text('下一步'));
     expect(find.byType(GeneratePage), findsOneWidget);
+    expect(spy.disposed, isFalse);
     await t.pageBack();
     await settle(t);
-    await tap(t, find.text('放弃'));
     expect(find.byType(GeneratePage), findsNothing);
-    expect(draft(t), isNull);
+    expect(spy.disposed, isTrue);
     await tearDownApp(t);
   });
 

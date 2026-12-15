@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'board_layout.dart';
 
 const double defaultPitchMm = 2.6;
@@ -21,8 +23,9 @@ double finishedSizeCm(int cells,
     throw ArgumentError('widthCm and imageAspect must be positive');
   }
   final boardMm = type.pegs * pitchMm * (1 - shrinkPct / 100);
-  final cols = (widthCm * 10 / boardMm).ceil().clamp(1, 1 << 30);
-  final rows = (cols / imageAspect).ceil().clamp(1, 1 << 30);
+  // Ratios are capped before ceil(): a huge width overflows to infinity.
+  final cols = math.min(widthCm * 10 / boardMm, 1e9).ceil().clamp(1, 1 << 30);
+  final rows = math.min(cols / imageAspect, 1e9).ceil().clamp(1, 1 << 30);
   return (cols: cols, rows: rows);
 }
 

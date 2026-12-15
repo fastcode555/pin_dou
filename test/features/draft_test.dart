@@ -7,6 +7,7 @@ import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/core/imaging/compose.dart';
 import 'package:pin_dou/core/imaging/params.dart';
 import 'package:pin_dou/core/imaging/raster.dart';
+import 'package:pin_dou/data/project_store.dart';
 import 'package:pin_dou/data/settings_repository.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
@@ -92,6 +93,45 @@ void main() {
         .save(grid: BeadGrid(52, 52, 'mard-221'), palette: palette, name: '小熊'));
     final list = (await t.runAsync(() => c.read(projectStoreProvider).watchAll().first))!;
     expect(list.single.name, '小熊');
+  });
+
+  testWidgets('save stores the trimmed name', (t) async {
+    await start(t, solidImage(40, 40, 0xFF112233));
+    final palette = (await t.runAsync(() => c.read(paletteProvider('mard-221').future)))!;
+    await t.runAsync(() => c
+        .read(draftProvider.notifier)
+        .save(grid: BeadGrid(52, 52, 'mard-221'), palette: palette, name: '  猫  '));
+    expect(draft().name, '猫');
+    final list = (await t.runAsync(() => c.read(projectStoreProvider).watchAll().first))!;
+    expect(list.single.name, '猫');
+  });
+
+  testWidgets('open rejects out-of-range board counts', (t) async {
+    final png = (await t.runAsync(() => encodePng(solidImage(8, 8, 0xFF112233))))!;
+    final id = (await t.runAsync(() => c.read(projectStoreProvider).create(
+          name: '越界',
+          setup: ProjectSetup(
+            paletteId: 'mard-221',
+            board: BoardType.pegs104,
+            cols: 4,
+            rows: 1,
+            params: ProcessParams.forPreset(Preset.cartoon),
+            composition: const Composition(),
+          ),
+          sourcePng: png,
+          grid: BeadGrid(416, 104, 'mard-221'),
+          thumbnailPng: png,
+        )))!;
+    Object? error;
+    await t.runAsync(() async {
+      try {
+        await c.read(draftProvider.notifier).open(id);
+      } catch (e) {
+        error = e;
+      }
+    });
+    expect(error, isA<ArgumentError>());
+    expect(c.read(draftProvider), isNull);
   });
 
   testWidgets('open restores a saved project', (t) async {

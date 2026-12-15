@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/data/project_store.dart';
+import 'package:pin_dou/features/import/import_page.dart';
 
 import '../helpers/app_harness.dart';
 import '../helpers/fixtures.dart';
@@ -49,6 +50,16 @@ void main() {
     await pumpApp(t);
     await settle(t);
     expect(find.text('还没有作品'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('tapping 新建 twice opens one import page', (t) async {
+    await pumpApp(t);
+    await settle(t);
+    await t.tap(find.byKey(const Key('new-project')));
+    await t.tap(find.byKey(const Key('new-project')), warnIfMissed: false);
+    await settle(t);
+    expect(find.byType(ImportPage, skipOffstage: false), findsOneWidget);
     await tearDownApp(t);
   });
 

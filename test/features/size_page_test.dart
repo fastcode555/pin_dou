@@ -10,6 +10,7 @@ import 'package:pin_dou/core/imaging/raster.dart';
 import 'package:pin_dou/features/common/format.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
+import 'package:pin_dou/features/generate/generate_page.dart';
 
 import '../helpers/app_harness.dart';
 import '../helpers/images.dart';
@@ -140,6 +141,52 @@ void main() {
     await openSize(t, solidImage(400, 300, 0xFF336699));
     await tap(t, find.text('下一步'));
     expect(find.text('生成图纸'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('tapping 下一步 twice opens one generate page', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    Debouncer.instance.resetForTest();
+    await t.tap(find.text('下一步'));
+    await t.tap(find.text('下一步'), warnIfMissed: false);
+    await settle(t);
+    expect(find.byType(GeneratePage, skipOffstage: false), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('a huge width clamps to the limit', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await tap(t, find.text('按宽度'));
+    await t.enterText(find.byKey(const Key('width-input')), '1e308');
+    await tap(t, find.text('应用'));
+    expect(t.takeException(), isNull);
+    expect((draft(t).cols, draft(t).rows), (6, 6));
+    expect(find.text('已达上限 6×6 块'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('switching board in width mode re-applies the width', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await tap(t, find.text('按宽度'));
+    await t.enterText(find.byKey(const Key('width-input')), '500');
+    await tap(t, find.text('应用'));
+    expect(find.text('已达上限 6×6 块'), findsOneWidget);
+    await tap(t, find.text('104 钉'));
+    expect(find.text('已达上限 6×6 块'), findsNothing);
+    expect(find.text('已达上限 3×3 块'), findsOneWidget);
+    expect((draft(t).cols, draft(t).rows), (3, 3));
+    await tearDownApp(t);
+  });
+
+  testWidgets('changing blocks by hand clears the limit note', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await tap(t, find.text('按宽度'));
+    await t.enterText(find.byKey(const Key('width-input')), '500');
+    await tap(t, find.text('应用'));
+    expect(find.text('已达上限 6×6 块'), findsOneWidget);
+    await tap(t, find.text('按板数'));
+    await tap(t, find.byKey(const Key('cols-minus')));
+    expect(find.textContaining('已达上限'), findsNothing);
     await tearDownApp(t);
   });
 

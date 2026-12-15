@@ -22,7 +22,7 @@ class ProjectsPage extends ConsumerWidget {
       appBar: AppBar(title: '我的作品'.text.f18.medium.mk),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('new-project'),
-        onPressed: () => context.push('/create/import'),
+        onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/create/import')),
         icon: const Icon(Icons.add),
         label: '新建'.text.mk,
       ),
@@ -31,7 +31,7 @@ class ProjectsPage extends ConsumerWidget {
             ? container.center.child(column.min.spacing12.children([
                 '还没有作品'.text.inkSub.f14.mk,
                 FilledButton(
-                  onPressed: () => context.push('/create/import'),
+                  onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/create/import')),
                   child: '从一张图片开始'.text.mk,
                 ),
               ]))

@@ -109,8 +109,10 @@ class DraftNotifier extends Notifier<Draft?> {
   /// Loads a saved project for re-tuning.
   Future<void> open(int projectId) async {
     final loaded = await ref.read(projectStoreProvider).loadForEditing(projectId);
-    final source = await decodeForProcessing(loaded.sourcePng);
     final s = loaded.setup;
+    // A row with out-of-range board counts throws ArgumentError here.
+    BoardLayout(s.board, cols: s.cols, rows: s.rows);
+    final source = await decodeForProcessing(loaded.sourcePng);
     state = Draft(
       projectId: projectId,
       name: loaded.name,
@@ -150,20 +152,22 @@ class DraftNotifier extends Notifier<Draft?> {
     final cellPx = math.max(1, 320 ~/ math.max(grid.width, grid.height));
     final thumb = await encodePng(gridToRaster(grid, palette, cellPx: cellPx));
     final int id;
+    var savedName = d.name;
     if (d.projectId != null) {
       id = d.projectId!;
       await store.update(id, setup: d.setup, grid: grid, thumbnailPng: thumb);
     } else {
-      final n = (name == null || name.trim().isEmpty) ? defaultProjectName(DateTime.now()) : name;
+      savedName = validProjectName(
+          (name == null || name.trim().isEmpty) ? defaultProjectName(DateTime.now()) : name);
       id = await store.create(
-          name: n, setup: d.setup, sourcePng: d.sourcePng, grid: grid, thumbnailPng: thumb);
+          name: savedName, setup: d.setup, sourcePng: d.sourcePng, grid: grid, thumbnailPng: thumb);
     }
     // Keep edits made while saving (state may have moved on).
     final now = state;
     if (now != null && identical(now, d)) {
-      state = d.copyWith(projectId: id, name: name ?? d.name, dirty: false);
+      state = d.copyWith(projectId: id, name: savedName, dirty: false);
     } else if (now != null) {
-      state = now.copyWith(projectId: id);
+      state = now.copyWith(projectId: id, name: savedName);
     }
     return id;
   }

@@ -36,6 +36,9 @@ class _SizePageState extends ConsumerState<SizePage> {
   bool _byWidth = false;
   String? _widthError;
   String? _limitNote;
+
+  /// Last finished width applied; board counts follow it until set by hand.
+  double? _appliedWidthCm;
   RgbaImage? _imageFor;
   ui.Image? _image;
 
@@ -76,8 +79,16 @@ class _SizePageState extends ConsumerState<SizePage> {
       });
       return;
     }
+    _setWidth(v, d, s);
+    // iOS decimal pads have no return key: put the keyboard away once applied.
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  /// Board counts reaching a finished width of [cm] on [d]'s board type,
+  /// capped at the board limit (with a note saying so).
+  void _setWidth(double cm, Draft d, AppSettings s) {
     final b = blocksForWidth(
-      widthCm: v,
+      widthCm: cm,
       type: d.board,
       imageAspect: d.source.width / d.source.height,
       pitchMm: s.pitchMm,
@@ -87,11 +98,30 @@ class _SizePageState extends ConsumerState<SizePage> {
     final cols = math.min(b.cols, max), rows = math.min(b.rows, max);
     setState(() {
       _widthError = null;
+      _appliedWidthCm = cm;
       _limitNote = (cols != b.cols || rows != b.rows) ? '已达上限 $cols×$rows 块' : null;
     });
     ref.read(draftProvider.notifier).setBlocks(cols, rows);
-    // iOS decimal pads have no return key: put the keyboard away once applied.
-    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  /// A new board type keeps the applied width, if any, rather than the counts.
+  void _setBoard(BoardType type, AppSettings s) {
+    ref.read(draftProvider.notifier).setBoard(type);
+    final d = ref.read(draftProvider), w = _appliedWidthCm;
+    if (d != null && w != null) {
+      _setWidth(w, d, s);
+    } else {
+      setState(() => _limitNote = null);
+    }
+  }
+
+  /// Counts set by hand no longer follow a width.
+  void _setBlocks(int cols, int rows) {
+    setState(() {
+      _limitNote = null;
+      _appliedWidthCm = null;
+    });
+    ref.read(draftProvider.notifier).setBlocks(cols, rows);
   }
 
   @override
@@ -143,7 +173,7 @@ class _SizePageState extends ConsumerState<SizePage> {
                         ],
                         selected: {d.board},
                         showSelectedIcon: false,
-                        onSelectionChanged: (v) => notifier.setBoard(v.single),
+                        onSelectionChanged: (v) => _setBoard(v.single, s),
                       ),
                       '方式'.text.inkSub.f13.mk,
                       SegmentedButton<bool>(
@@ -186,7 +216,8 @@ class _SizePageState extends ConsumerState<SizePage> {
         bottomNavigationBar: SafeArea(
           child: container.ph16.pv8.child(
             FilledButton(
-              onPressed: () => _fromGenerate ? context.pop() : context.push('/create/generate?from=size'),
+              onPressed: () => Debouncer.instance.doubleClickCheck(
+                  () => _fromGenerate ? context.pop() : context.push('/create/generate?from=size')),
               child: '下一步'.text.mk,
             ),
           ),
@@ -205,7 +236,6 @@ class _SizePageState extends ConsumerState<SizePage> {
   }
 
   Widget _stepperRow(Draft d) {
-    final n = ref.read(draftProvider.notifier);
     final max = d.board.maxPerSide;
     Widget stepper(String label, String key, int value, void Function(int) set) => row.spacing4.children([
           label.text.ink.f15.mk,
@@ -222,8 +252,8 @@ class _SizePageState extends ConsumerState<SizePage> {
           ),
         ]);
     return row.spacing16.children([
-      stepper('横', 'cols', d.cols, (v) => n.setBlocks(v, d.rows)),
-      stepper('竖', 'rows', d.rows, (v) => n.setBlocks(d.cols, v)),
+      stepper('横', 'cols', d.cols, (v) => _setBlocks(v, d.rows)),
+      stepper('竖', 'rows', d.rows, (v) => _setBlocks(d.cols, v)),
       '块'.text.inkSub.f14.mk,
     ]);
   }

@@ -67,6 +67,25 @@ void main() {
     expect((cropper.maxWidth, cropper.maxHeight), (1600, 1600));
   });
 
+  test('deletes the picked and cropped files after reading them', () async {
+    final picked = File('${dir.path}/picked.jpg')..writeAsBytesSync([9]);
+    final cropped = File('${dir.path}/cropped.png')..writeAsBytesSync([1, 2, 3]);
+    final picker = _FakePicker()..result = XFile(picked.path);
+    final cropper = _FakeCropper()..result = CroppedFile(cropped.path);
+    final bytes = await PickerImageImporter(picker: picker, cropper: cropper).pickAndCrop(ImportSource.gallery);
+    expect(bytes, [1, 2, 3]);
+    expect(picked.existsSync(), isFalse);
+    expect(cropped.existsSync(), isFalse);
+  });
+
+  test('deletes the picked file when cropping is cancelled', () async {
+    final picked = File('${dir.path}/picked.jpg')..writeAsBytesSync([9]);
+    final picker = _FakePicker()..result = XFile(picked.path);
+    final result = await PickerImageImporter(picker: picker, cropper: _FakeCropper()).pickAndCrop(ImportSource.gallery);
+    expect(result, isNull);
+    expect(picked.existsSync(), isFalse);
+  });
+
   test('cancelling the picker or the cropper gives null', () async {
     final cropper = _FakeCropper();
     expect(await PickerImageImporter(picker: _FakePicker(), cropper: cropper).pickAndCrop(ImportSource.gallery),

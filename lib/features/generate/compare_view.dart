@@ -170,6 +170,7 @@ class _ComparePainter extends CustomPainter {
       Paint()..color = Colours.ink.withValues(alpha: 0.55),
     );
     tp.paint(canvas, Offset(left + 5, 8));
+    tp.dispose();
   }
 
   @override
