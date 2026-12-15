@@ -4,13 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/color/palette.dart';
-
+import '../core/imaging/generation.dart';
 import '../data/color_override_repository.dart';
 import '../data/db/app_database.dart';
 import '../data/inventory_repository.dart';
 import '../data/palette_repository.dart';
 import '../data/project_store.dart';
 import '../data/settings_repository.dart';
+import '../features/generate/isolate_generator.dart';
 
 /// App documents directory; overridden in main() and in tests.
 final storageRootProvider = Provider<Directory>((ref) => throw UnimplementedError());
@@ -54,4 +55,12 @@ final paletteProvider = FutureProvider.family<Palette, String>((ref, id) async {
   final base = await ref.watch(basePaletteProvider(id).future);
   final overrides = await ref.watch(colorOverridesProvider(id).future);
   return base.withOverrides(overrides);
+});
+
+/// Background pipeline runner shared by generate pages; tests override it with
+/// a [DirectGridGenerator].
+final gridGeneratorProvider = Provider<GridGenerator>((ref) {
+  final g = IsolateGridGenerator();
+  ref.onDispose(g.dispose);
+  return g;
 });
