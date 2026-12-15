@@ -1,0 +1,11 @@
+# Code generation only for drift; lib/res/tailwind_ext.g.dart is hand-written
+# and must not be touched by build_runner.
+targets:
+  $default:
+    builders:
+      drift_dev:
+        generate_for:
+          - lib/data/db/**
+      source_gen:combining_builder:
+        generate_for:
+          - lib/data/db/**
