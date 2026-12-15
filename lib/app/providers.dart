@@ -1,10 +1,14 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/color/palette.dart';
 
 import '../data/color_override_repository.dart';
 import '../data/db/app_database.dart';
 import '../data/inventory_repository.dart';
+import '../data/palette_repository.dart';
 import '../data/project_store.dart';
 import '../data/settings_repository.dart';
 
@@ -37,3 +41,13 @@ final inventoryProvider = StreamProvider.family<Map<String, InventoryEntry>, Str
 
 final colorOverridesProvider = StreamProvider.family<Map<String, String>, String>(
     (ref, paletteId) => ref.watch(colorOverrideRepositoryProvider).watch(paletteId));
+
+final paletteRepositoryProvider =
+    Provider<PaletteRepository>((ref) => PaletteRepository(rootBundle));
+
+/// Bundled palette with the user's color corrections applied.
+final paletteProvider = FutureProvider.family<Palette, String>((ref, id) async {
+  final base = await ref.watch(paletteRepositoryProvider).loadBase(id);
+  final overrides = await ref.watch(colorOverridesProvider(id).future);
+  return base.withOverrides(overrides);
+});
