@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../data/project_store.dart';
 import '../../data/settings_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/name_dialog.dart';
 import 'project_card.dart';
 
 class ProjectsPage extends ConsumerWidget {
@@ -88,54 +89,5 @@ class ProjectsPage extends ConsumerWidget {
   }
 
   Future<void> _rename(BuildContext context, ProjectStore store, ProjectSummary p) =>
-      showDialog<void>(
-        context: context,
-        builder: (context) => _RenameDialog(initial: p.name, onSubmit: (n) => store.rename(p.id, n)),
-      );
-}
-
-class _RenameDialog extends StatefulWidget {
-  final String initial;
-  final Future<void> Function(String name) onSubmit;
-
-  const _RenameDialog({required this.initial, required this.onSubmit});
-
-  @override
-  State<_RenameDialog> createState() => _RenameDialogState();
-}
-
-class _RenameDialogState extends State<_RenameDialog> {
-  late final TextEditingController _controller = TextEditingController(text: widget.initial);
-  String? _error;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    try {
-      await widget.onSubmit(_controller.text);
-      if (mounted) Navigator.pop(context);
-    } on ArgumentError {
-      setState(() => _error = '名称不能为空，且不超过 40 个字');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: '重命名'.text.f18.medium.mk,
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        decoration: InputDecoration(errorText: _error),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: '取消'.text.mk),
-        TextButton(onPressed: _submit, child: '确定'.text.brand.mk),
-      ],
-    );
-  }
+      showNameDialog(context, title: '重命名', initial: p.name, onSubmit: (n) => store.rename(p.id, n));
 }

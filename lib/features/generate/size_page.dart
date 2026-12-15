@@ -16,11 +16,16 @@ import '../../res/tailwind_ext.dart';
 import '../common/format.dart';
 import '../common/image_codec.dart';
 import '../create/draft.dart';
+import '../create/discard_dialog.dart';
+import '../create/no_draft_view.dart';
 import 'composition_preview.dart';
 
 /// F3: board type and count (by boards or by finished width) plus composition.
 class SizePage extends ConsumerStatefulWidget {
-  const SizePage({super.key});
+  /// 'generate' when opened from the generate page, which it then returns to.
+  final String? from;
+
+  const SizePage({super.key, this.from});
 
   @override
   ConsumerState<SizePage> createState() => _SizePageState();
@@ -33,6 +38,12 @@ class _SizePageState extends ConsumerState<SizePage> {
   String? _limitNote;
   RgbaImage? _imageFor;
   ui.Image? _image;
+
+  /// Keeps the page drawn while it pops after the draft was cleared.
+  Draft? _lastDraft;
+  bool _leaving = false;
+
+  bool get _fromGenerate => widget.from == 'generate';
 
   @override
   void dispose() {
@@ -83,8 +94,9 @@ class _SizePageState extends ConsumerState<SizePage> {
 
   @override
   Widget build(BuildContext context) {
-    final d = ref.watch(draftProvider);
-    if (d == null) return const _NoDraft();
+    final d = ref.watch(draftProvider) ?? _lastDraft;
+    if (d == null) return const NoDraftView();
+    _lastDraft = d;
     _ensureImage(d.source);
     final s = ref.watch(settingsProvider).valueOrNull ?? AppSettings.defaults;
     final notifier = ref.read(draftProvider.notifier);
@@ -94,7 +106,11 @@ class _SizePageState extends ConsumerState<SizePage> {
     final hCm = finishedSizeCm(gh, pitchMm: s.pitchMm, shrinkPct: s.shrinkPct);
     final beads = estimateBeadCount(d.source.width, d.source.height, d.composition, gw, gh);
 
-    return Scaffold(
+    return PopScope(
+      // Going back to the import step leaves the flow: ask before dropping work.
+      canPop: _fromGenerate || !d.dirty || _leaving,
+      onPopInvokedWithResult: (didPop, _) => _onPop(didPop, d),
+      child: Scaffold(
       appBar: AppBar(title: '尺寸与构图'.text.f18.medium.mk),
       body: column.crossStretch.children([
         container.ph16.pt12.pb8.child(CompositionPreview(
@@ -161,12 +177,22 @@ class _SizePageState extends ConsumerState<SizePage> {
       bottomNavigationBar: SafeArea(
         child: container.ph16.pv8.child(
           FilledButton(
-            onPressed: () => context.push('/create/generate'),
+            onPressed: () => _fromGenerate ? context.pop() : context.push('/create/generate?from=size'),
             child: '下一步'.text.mk,
           ),
         ),
       ),
+    ),
     );
+  }
+
+  Future<void> _onPop(bool didPop, Draft d) async {
+    if (didPop) return;
+    final discard = await confirmDiscard(context, isNew: d.projectId == null);
+    if (!discard || !mounted) return;
+    _leaving = true;
+    Navigator.of(context).pop();
+    ref.read(draftProvider.notifier).clear();
   }
 
   Widget _stepperRow(Draft d) {
@@ -230,19 +256,5 @@ class _StatsCard extends StatelessWidget {
           '预计 ~${formatThousands(beads)} 颗'.text.ink.f14.mk,
           if (math.max(gw, gh) < 104) '照片建议 ≥ 104 格'.text.inkSub.f13.mk,
         ]),
-      );
-}
-
-/// Shown when the page is reached without a draft (e.g. after the app was killed).
-class _NoDraft extends StatelessWidget {
-  const _NoDraft();
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(),
-        body: container.center.child(column.min.spacing12.children([
-          '没有正在新建的作品'.text.inkSub.f14.mk,
-          FilledButton(onPressed: () => context.go('/projects'), child: '回到作品列表'.text.mk),
-        ])),
       );
 }

@@ -149,7 +149,8 @@ class GenerationScheduler {
     _timer?.cancel();
     _timer = null;
     _pending = null;
+    // The generator may be shared (one background isolate for every page):
+    // its owner disposes it.
     await _controller.close();
-    await _gen.dispose();
   }
 }

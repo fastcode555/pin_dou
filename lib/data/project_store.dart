@@ -65,7 +65,8 @@ class ProjectSummary {
 BoardType _boardFor(int pegs) =>
     BoardType.values.firstWhere((b) => b.pegs == pegs, orElse: () => BoardType.pegs52);
 
-String _validName(String name) {
+/// Trimmed project name; throws [ArgumentError] when empty or too long.
+String validProjectName(String name) {
   final n = name.trim();
   if (n.isEmpty || n.length > maxProjectNameLength) {
     throw ArgumentError.value(name, 'name', '名称不能为空，且不超过 $maxProjectNameLength 个字');
@@ -126,25 +127,29 @@ class ProjectStore {
     required Uint8List thumbnailPng,
   }) async {
     final now = _now();
-    final id = await db.into(db.projects).insert(ProjectsCompanion.insert(
-          name: _validName(name),
-          createdAt: now,
-          updatedAt: now,
-          paletteId: setup.paletteId,
-          boardPegs: setup.board.pegs,
-          cols: setup.cols,
-          rows: setup.rows,
-          paramsJson: jsonEncode(paramsToJson(setup.params)),
-          compositionJson: jsonEncode(compositionToJson(setup.composition)),
-          sourceFile: _sourceFile,
-          gridFile: _gridFile,
-          thumbnailFile: _thumbFile,
-        ));
-    await projectDir(id).create(recursive: true);
-    await _file(id, _sourceFile).writeAsBytes(sourcePng);
-    await _file(id, _gridFile).writeAsBytes(encodeGrid(grid));
-    await _file(id, _thumbFile).writeAsBytes(thumbnailPng);
-    return id;
+    // One transaction: watchers see the project only once its files exist, and
+    // a failed write leaves no row behind.
+    return db.transaction(() async {
+      final id = await db.into(db.projects).insert(ProjectsCompanion.insert(
+            name: validProjectName(name),
+            createdAt: now,
+            updatedAt: now,
+            paletteId: setup.paletteId,
+            boardPegs: setup.board.pegs,
+            cols: setup.cols,
+            rows: setup.rows,
+            paramsJson: jsonEncode(paramsToJson(setup.params)),
+            compositionJson: jsonEncode(compositionToJson(setup.composition)),
+            sourceFile: _sourceFile,
+            gridFile: _gridFile,
+            thumbnailFile: _thumbFile,
+          ));
+      await projectDir(id).create(recursive: true);
+      await _file(id, _sourceFile).writeAsBytes(sourcePng);
+      await _file(id, _gridFile).writeAsBytes(encodeGrid(grid));
+      await _file(id, _thumbFile).writeAsBytes(thumbnailPng);
+      return id;
+    });
   }
 
   Future<Project> _row(int id) =>
@@ -177,10 +182,16 @@ class ProjectStore {
   Future<void> update(int id,
       {required ProjectSetup setup, required BeadGrid grid, required Uint8List thumbnailPng}) async {
     final row = await _row(id);
+    final now = _now();
+    // New thumbnail name: image caches key on the path and would keep showing
+    // the old picture.
+    var thumbName = 'thumb-${now.millisecondsSinceEpoch}.png';
+    if (thumbName == row.thumbnailFile) thumbName = 'thumb-${now.millisecondsSinceEpoch}-b.png';
     await projectDir(id).create(recursive: true);
     await _file(id, row.gridFile).writeAsBytes(encodeGrid(grid));
-    await _file(id, row.thumbnailFile).writeAsBytes(thumbnailPng);
+    await _file(id, thumbName).writeAsBytes(thumbnailPng);
     await (db.update(db.projects)..where((t) => t.id.equals(id))).write(ProjectsCompanion(
+      thumbnailFile: Value(thumbName),
       paletteId: Value(setup.paletteId),
       boardPegs: Value(setup.board.pegs),
       cols: Value(setup.cols),
@@ -189,12 +200,17 @@ class ProjectStore {
       compositionJson: Value(jsonEncode(compositionToJson(setup.composition))),
       hasManualEdits: const Value(false),
       progressJson: const Value('{}'),
-      updatedAt: Value(_now()),
+      updatedAt: Value(now),
     ));
+    try {
+      await _file(id, row.thumbnailFile).delete();
+    } on FileSystemException {
+      // Already gone: nothing to clean up.
+    }
   }
 
   Future<void> rename(int id, String name) async {
-    final n = _validName(name);
+    final n = validProjectName(name);
     await (db.update(db.projects)..where((t) => t.id.equals(id)))
         .write(ProjectsCompanion(name: Value(n), updatedAt: Value(_now())));
   }

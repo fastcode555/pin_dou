@@ -142,4 +142,19 @@ void main() {
     expect(find.text('生成图纸'), findsOneWidget);
     await tearDownApp(t);
   });
+
+  testWidgets('back from size asks before dropping a new draft', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await t.pageBack();
+    await settle(t);
+    expect(find.text('放弃这个新作品？'), findsOneWidget);
+    await tap(t, find.text('继续编辑'));
+    expect(find.text('尺寸与构图'), findsOneWidget);
+    await t.pageBack();
+    await settle(t);
+    await tap(t, find.text('放弃'));
+    expect(find.text('尺寸与构图'), findsNothing);
+    expect(container(t).read(draftProvider), isNull);
+    await tearDownApp(t);
+  });
 }

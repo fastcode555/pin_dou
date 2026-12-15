@@ -14,8 +14,11 @@ GoRouter buildRouter() => GoRouter(
       initialLocation: '/projects',
       routes: [
         GoRoute(path: '/create/import', builder: (_, __) => const ImportPage()),
-        GoRoute(path: '/create/size', builder: (_, __) => const SizePage()),
-        GoRoute(path: '/create/generate', builder: (_, __) => const GeneratePage()),
+        GoRoute(
+            path: '/create/size', builder: (_, s) => SizePage(from: s.uri.queryParameters['from'])),
+        GoRoute(
+            path: '/create/generate',
+            builder: (_, s) => GeneratePage(from: s.uri.queryParameters['from'])),
         StatefulShellRoute.indexedStack(
           builder: (context, state, shell) => HomeShell(shell: shell),
           branches: [

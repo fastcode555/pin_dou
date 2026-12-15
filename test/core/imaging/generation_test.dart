@@ -126,7 +126,7 @@ void main() {
     });
   });
 
-  test('dispose ignores late results and disposes generator', () {
+  test('dispose ignores late results and leaves the generator to its owner', () {
     fakeAsync((f) {
       final gen = _FakeGenerator();
       final s = GenerationScheduler(gen);
@@ -138,7 +138,8 @@ void main() {
       f.flushMicrotasks();
       gen.pending[0].complete(gridFor(a));
       f.flushMicrotasks();
-      expect(gen.disposed, isTrue);
+      // Shared with other pages: only its provider disposes it.
+      expect(gen.disposed, isFalse);
       expect(s.current, same(before));
       s.request(req()); // ignored after dispose
       f.elapse(const Duration(milliseconds: 300));

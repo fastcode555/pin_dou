@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pin_dou/app/providers.dart';
+import 'package:pin_dou/core/imaging/params.dart';
+import 'package:pin_dou/core/imaging/raster.dart';
+import 'package:pin_dou/data/inventory_repository.dart';
+import 'package:pin_dou/data/project_store.dart';
+import 'package:pin_dou/features/common/image_codec.dart';
+import 'package:pin_dou/features/create/draft.dart';
+import 'package:pin_dou/features/generate/generate_page.dart';
+
+import '../helpers/app_harness.dart';
+import '../helpers/images.dart';
+
+void main() {
+  late TestEnv env;
+
+  setUp(() {
+    Debouncer.instance.resetForTest();
+    env = TestEnv();
+  });
+
+  /// Lets assets / drift streams load (real time), then fires the 150ms debounce
+  /// (fake time); DirectGridGenerator finishes synchronously in a microtask.
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 4; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await t.pump(const Duration(milliseconds: 200));
+      await t.pumpAndSettle();
+    }
+  }
+
+  /// Saving does real file I/O, which advances one step per real-time slice.
+  Future<void> settleUntilLeft(WidgetTester t) async {
+    for (var i = 0; i < 60 && find.byType(GeneratePage).evaluate().isNotEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    await settle(t);
+  }
+
+  Future<void> tap(WidgetTester t, Finder f) async {
+    Debouncer.instance.resetForTest();
+    await t.tap(f);
+    await settle(t);
+  }
+
+  ProviderContainer container(WidgetTester t) =>
+      ProviderScope.containerOf(t.element(find.byType(Scaffold).first));
+
+  Draft? draft(WidgetTester t) => container(t).read(draftProvider);
+
+  Future<void> openGenerate(WidgetTester t, {RgbaImage? img, String route = '/create/generate'}) async {
+    await t.binding.setSurfaceSize(const Size(800, 1700));
+    await t.pumpWidget(env.app());
+    await settle(t);
+    final image = img ?? quadImage(64, 64);
+    final png = (await t.runAsync(() => encodePng(image)))!;
+    final started = container(t).read(draftProvider.notifier).start(source: image, sourcePng: png);
+    await settle(t);
+    await started;
+    GoRouter.of(t.element(find.byType(Scaffold).first)).push(route);
+    await settle(t);
+  }
+
+  FilledButton saveButton(WidgetTester t) => t.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+
+  Future<void> tearDownApp(WidgetTester t) async {
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(env.dispose);
+    await t.binding.setSurfaceSize(null);
+  }
+
+  testWidgets('generates on open and shows stats', (t) async {
+    await openGenerate(t);
+    expect(find.text('生成图纸'), findsOneWidget);
+    expect(find.byKey(const Key('compare-view')), findsOneWidget);
+    expect(find.textContaining('种颜色'), findsOneWidget);
+    expect(saveButton(t).onPressed, isNotNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('changing preset regenerates with preset params', (t) async {
+    await openGenerate(t);
+    await tap(t, find.text('卡通'));
+    expect(draft(t)!.params, ProcessParams.forPreset(Preset.cartoon));
+    expect(find.textContaining('种颜色'), findsOneWidget);
+    expect(saveButton(t).onPressed, isNotNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('only-owned with empty inventory warns and stays off', (t) async {
+    await openGenerate(t);
+    await tap(t, find.widgetWithText(SwitchListTile, '只用我有的颜色'));
+    expect(find.text('库存里还没有这套色卡的颜色，先去「库存」勾选'), findsOneWidget);
+    expect(draft(t)!.params.onlyOwned, isFalse);
+    expect(find.textContaining('种颜色'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('only-owned uses owned colors only', (t) async {
+    final inventory = InventoryRepository(env.db);
+    await t.runAsync(() async {
+      await inventory.setOwned('mard-221', 'A1', true);
+      await inventory.setOwned('mard-221', 'H7', true);
+    });
+    await openGenerate(t);
+    expect(find.textContaining(RegExp(r'用了 [3-9] 种颜色')), findsOneWidget); // quad image: 4 colors
+    await tap(t, find.widgetWithText(SwitchListTile, '只用我有的颜色'));
+    expect(draft(t)!.params.onlyOwned, isTrue);
+    expect(find.textContaining(RegExp(r'用了 [12] 种颜色')), findsOneWidget);
+    await tap(t, find.text('保存'));
+    await tap(t, find.text('确定'));
+    await settleUntilLeft(t);
+    final grid = (await t.runAsync(() async {
+      final store = ProjectStore(env.db, env.root);
+      final list = await store.watchAll().first;
+      return store.loadGrid(list.single.id);
+    }))!;
+    // Already loaded by the page (loading assets inside runAsync hangs).
+    final palette = container(t).read(paletteProvider('mard-221')).requireValue;
+    final allowed = {palette.indexOfCode('A1'), palette.indexOfCode('H7')};
+    expect(grid.usedIndices, isNotEmpty);
+    expect(grid.usedIndices.difference(allowed), isEmpty);
+    await tearDownApp(t);
+  });
+
+  testWidgets('save new project asks for a name and lands on the list', (t) async {
+    await openGenerate(t);
+    await tap(t, find.text('保存'));
+    expect(find.text('作品名称'), findsOneWidget);
+    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '   ');
+    await tap(t, find.text('确定'));
+    expect(find.text('名称不能为空，且不超过 40 个字'), findsOneWidget);
+    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '小熊');
+    await tap(t, find.text('确定'));
+    await settleUntilLeft(t);
+    expect(find.byType(GeneratePage), findsNothing);
+    expect(find.text('小熊'), findsOneWidget);
+    expect(find.text('已保存'), findsOneWidget);
+    expect(draft(t), isNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('back with unsaved draft asks to discard', (t) async {
+    await openGenerate(t);
+    await t.pageBack();
+    await settle(t);
+    expect(find.text('放弃这个新作品？'), findsOneWidget);
+    await tap(t, find.text('继续编辑'));
+    expect(find.byType(GeneratePage), findsOneWidget);
+    await t.pageBack();
+    await settle(t);
+    await tap(t, find.text('放弃'));
+    expect(find.byType(GeneratePage), findsNothing);
+    expect(draft(t), isNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('back to the size step does not ask', (t) async {
+    await openGenerate(t, route: '/create/size');
+    await tap(t, find.text('下一步'));
+    expect(find.byType(GeneratePage), findsOneWidget);
+    await t.pageBack();
+    await settle(t);
+    expect(find.text('放弃这个新作品？'), findsNothing);
+    expect(find.text('尺寸与构图'), findsOneWidget);
+    expect(draft(t), isNotNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('size button returns to the same generate page', (t) async {
+    await openGenerate(t);
+    await tap(t, find.text('尺寸'));
+    expect(find.text('尺寸与构图'), findsOneWidget);
+    await tap(t, find.text('下一步'));
+    expect(find.byType(GeneratePage, skipOffstage: false), findsOneWidget);
+    expect(find.text('生成图纸'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('save is disabled while a newer request is pending', (t) async {
+    await openGenerate(t);
+    expect(saveButton(t).onPressed, isNotNull);
+    await t.drag(find.byKey(const Key('slider-colorCount')), const Offset(60, 0));
+    await t.pump(const Duration(milliseconds: 50));
+    expect(saveButton(t).onPressed, isNull);
+    await settle(t);
+    expect(saveButton(t).onPressed, isNotNull);
+    await tearDownApp(t);
+  });
+}

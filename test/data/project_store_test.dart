@@ -56,6 +56,20 @@ void main() {
     expect(summary.thumbnail.existsSync(), isTrue);
   });
 
+  test('a new project is listed only once its files are written', () async {
+    final seen = <bool>[];
+    final sub = store.watchAll().listen((list) {
+      for (final e in list) {
+        seen.add(e.thumbnail.existsSync() && store.sourceFile(e.id).existsSync());
+      }
+    });
+    await create('小猫');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await sub.cancel();
+    expect(seen, isNotEmpty);
+    expect(seen, everyElement(isTrue));
+  });
+
   test('survives storage root moving (iOS update)', () async {
     final id = await create('小猫');
     final root2 = Directory('${root.path}_moved');
@@ -164,7 +178,11 @@ void main() {
     expect(row.cols, 2);
     expect(row.updatedAt.isAfter(before.updatedAt), isTrue);
     expect((await store.loadGrid(id)).cells, grid.cells);
-    expect(File(p.join(store.projectDir(id).path, 'thumb.png')).readAsBytesSync(), thumb);
+    final summary = (await store.watchAll().first).firstWhere((e) => e.id == id);
+    expect(summary.thumbnail.readAsBytesSync(), thumb);
+    // A fresh file name, so image caches keyed by path cannot show the old picture.
+    expect(p.basename(summary.thumbnail.path), isNot('thumb.png'));
+    expect(File(p.join(store.projectDir(id).path, 'thumb.png')).existsSync(), isFalse);
     expect(store.sourceFile(id).readAsBytesSync(), sourceBefore);
     final list = await store.watchAll().first;
     expect(list.first.id, id);

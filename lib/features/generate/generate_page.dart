@@ -1,10 +1,268 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_tailwind/flutter_tailwind.dart';
+import 'dart:async';
+import 'dart:ui' as ui;
 
-/// F4/F5: presets, parameters, compare view, save. Filled in by the generate-page task.
-class GeneratePage extends StatelessWidget {
-  const GeneratePage({super.key});
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tailwind/flutter_tailwind.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/providers.dart';
+import '../../core/color/palette.dart';
+import '../../core/grid/bead_grid.dart';
+import '../../core/grid/grid_raster.dart';
+import '../../core/imaging/generation.dart';
+import '../../core/imaging/raster.dart';
+import '../../data/inventory_repository.dart';
+import '../../res/tailwind_ext.dart';
+import '../common/format.dart';
+import '../common/image_codec.dart';
+import '../common/name_dialog.dart';
+import '../create/discard_dialog.dart';
+import '../create/draft.dart';
+import '../create/no_draft_view.dart';
+import 'compare_view.dart';
+import 'param_panel.dart';
+
+/// F4/F5: the pattern regenerates in the background as parameters change;
+/// 保存 stores it as a new project or over the one being re-tuned.
+class GeneratePage extends ConsumerStatefulWidget {
+  /// 'size' when reached from the size step, which back returns to.
+  final String? from;
+
+  const GeneratePage({super.key, this.from});
 
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: '生成图纸'.text.f18.medium.mk));
+  ConsumerState<GeneratePage> createState() => _GeneratePageState();
+}
+
+class _GeneratePageState extends ConsumerState<GeneratePage> {
+  late final GenerationScheduler _scheduler;
+  late final StreamSubscription<GenerationState> _sub;
+
+  /// Newest request handed to the scheduler.
+  GenerateRequest? _sent;
+
+  /// Keeps the page drawn while it pops after the draft was cleared.
+  Draft? _lastDraft;
+
+  RgbaImage? _originalFor;
+  ui.Image? _original;
+  BeadGrid? _patternFor;
+  ui.Image? _pattern;
+
+  /// The request [_pattern] was generated from.
+  GenerateRequest? _patternRequest;
+
+  bool _saving = false;
+  bool _leaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Listening keeps the shared generator alive while this page is open.
+    final generator = ref.listenManual(gridGeneratorProvider, (_, __) {});
+    _scheduler = GenerationScheduler(generator.read());
+    _sub = _scheduler.states.listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    _scheduler.dispose();
+    _original?.dispose();
+    _pattern?.dispose();
+    super.dispose();
+  }
+
+  /// Sends a request when the draft's inputs changed; returns the newest
+  /// request, or null while the palette (or the inventory it needs) loads.
+  GenerateRequest? _sync(Draft d, Palette? palette, Map<String, InventoryEntry>? inventory) {
+    if (palette == null) return null;
+    List<int>? owned;
+    if (d.params.onlyOwned) {
+      if (inventory == null) return null;
+      owned = [
+        for (var i = 0; i < palette.colors.length; i++)
+          if (inventory[palette.colors[i].code]?.owned ?? false) i,
+      ];
+    }
+    final layout = d.layout;
+    final r = GenerateRequest(
+      source: d.source,
+      composition: d.composition,
+      gridWidth: layout.gridWidth,
+      gridHeight: layout.gridHeight,
+      palette: palette,
+      params: d.params,
+      ownedIndices: owned,
+    );
+    final sent = _sent;
+    if (sent != null && _sameInputs(sent, r)) return sent;
+    _sent = r;
+    _scheduler.request(r);
+    return r;
+  }
+
+  static bool _sameInputs(GenerateRequest a, GenerateRequest b) =>
+      identical(a.source, b.source) &&
+      identical(a.palette, b.palette) &&
+      a.composition == b.composition &&
+      a.gridWidth == b.gridWidth &&
+      a.gridHeight == b.gridHeight &&
+      a.params == b.params &&
+      listEquals(a.ownedIndices, b.ownedIndices);
+
+  void _ensureOriginal(RgbaImage source) {
+    if (identical(source, _originalFor)) return;
+    _originalFor = source;
+    rgbaToUiImage(source).then((img) {
+      if (!mounted || !identical(source, _originalFor)) {
+        img.dispose();
+        return;
+      }
+      setState(() {
+        _original?.dispose();
+        _original = img;
+      });
+    });
+  }
+
+  void _ensurePattern(GenerationState st) {
+    final g = st.grid, r = st.gridRequest;
+    if (g == null || r == null || identical(g, _patternFor)) return;
+    _patternFor = g;
+    rgbaToUiImage(gridToRaster(g, r.palette)).then((img) {
+      if (!mounted || !identical(g, _patternFor)) {
+        img.dispose();
+        return;
+      }
+      setState(() {
+        _pattern?.dispose();
+        _pattern = img;
+        _patternRequest = r;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = ref.watch(draftProvider) ?? _lastDraft;
+    if (d == null) return const NoDraftView();
+    _lastDraft = d;
+    final paletteAsync = ref.watch(paletteProvider(d.paletteId));
+    final inventory = ref.watch(inventoryProvider(d.paletteId)).valueOrNull;
+    final request = _sync(d, paletteAsync.valueOrNull, inventory);
+    _ensureOriginal(d.source);
+    final st = _scheduler.current;
+    _ensurePattern(st);
+
+    final canSave = request != null && st.grid != null && !st.busy && identical(st.gridRequest, request) && !_saving;
+    final shown = _patternRequest;
+    final layout = d.layout;
+    final notifier = ref.read(draftProvider.notifier);
+
+    return PopScope(
+      canPop: !_saving && (widget.from == 'size' || !d.dirty || _leaving),
+      onPopInvokedWithResult: (didPop, _) => _onPop(didPop, d),
+      child: Scaffold(
+        appBar: AppBar(
+          title: (d.name ?? '生成图纸').text.f18.medium.mk,
+          actions: [
+            TextButton(
+              onPressed: _saving ? null : () => context.push('/create/size?from=generate'),
+              child: '尺寸'.text.mk,
+            ),
+          ],
+        ),
+        body: AbsorbPointer(
+          absorbing: _saving,
+          child: column.crossStretch.children([
+            st.busy ? container.h2.child(const LinearProgressIndicator(minHeight: 2)) : container.h2.mk,
+            container.ph16.pt10.child(CompareView(
+              key: const Key('compare-view'),
+              original: _original,
+              srcW: d.source.width,
+              srcH: d.source.height,
+              composition: shown?.composition ?? d.composition,
+              pattern: _pattern,
+              gridW: shown?.gridWidth ?? layout.gridWidth,
+              gridH: shown?.gridHeight ?? layout.gridHeight,
+            )),
+            container.ph16.pt8.child(_status(st, paletteAsync)),
+            container.expanded.child(SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: ParamPanel(
+                params: d.params,
+                paletteId: d.paletteId,
+                ownedCount: inventory?.values.where((e) => e.owned).length,
+                onChanged: notifier.setParams,
+                onPaletteChanged: notifier.setPalette,
+                onNothingOwned: () => ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(content: '库存里还没有这套色卡的颜色，先去「库存」勾选'.text.mk)),
+              ),
+            )),
+          ]),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: container.ph16.pv8.child(
+            FilledButton(onPressed: canSave ? () => _save(d, st) : null, child: '保存'.text.mk),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _status(GenerationState st, AsyncValue<Palette> palette) {
+    if (palette.hasError) return '色卡加载失败：${palette.error}'.text.danger.f13.mk;
+    final error = st.error;
+    if (error != null && !st.busy) return error.text.danger.f13.mk;
+    final g = st.grid;
+    if (g == null) return '正在生成…'.text.inkSub.f13.mk;
+    return '用了 ${g.usedIndices.length} 种颜色 · 共 ${formatThousands(g.filledCount)} 颗'.text.ink.f14.mk;
+  }
+
+  Future<void> _save(Draft d, GenerationState st) async {
+    final grid = st.grid!, palette = st.gridRequest!.palette;
+    String? name;
+    if (d.projectId == null) {
+      name = await showNameDialog(context, title: '作品名称', initial: defaultProjectName(DateTime.now()));
+      if (name == null || !mounted) return;
+    }
+    setState(() => _saving = true);
+    final notifier = ref.read(draftProvider.notifier);
+    try {
+      await notifier.save(grid: grid, palette: palette, name: name);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: '保存失败：$e'.text.mk));
+      return;
+    }
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    _leaving = true;
+    context.go('/projects');
+    notifier.clear();
+    messenger.showSnackBar(SnackBar(content: '已保存'.text.mk));
+  }
+
+  Future<void> _onPop(bool didPop, Draft d) async {
+    final notifier = ref.read(draftProvider.notifier);
+    if (didPop) {
+      // Left the flow without saving (nothing to lose): drop the draft, but
+      // not inside the navigator's update.
+      if (widget.from != 'size' && !_leaving) scheduleMicrotask(notifier.clear);
+      return;
+    }
+    if (_saving) return;
+    final discard = await confirmDiscard(context, isNew: d.projectId == null);
+    if (!discard || !mounted) return;
+    _leaving = true;
+    Navigator.of(context).pop();
+    notifier.clear();
+  }
 }

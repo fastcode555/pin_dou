@@ -57,9 +57,10 @@ final paletteProvider = FutureProvider.family<Palette, String>((ref, id) async {
   return base.withOverrides(overrides);
 });
 
-/// Background pipeline runner shared by generate pages; tests override it with
-/// a [DirectGridGenerator].
-final gridGeneratorProvider = Provider<GridGenerator>((ref) {
+/// Background pipeline runner shared by generate pages (each keeps it alive
+/// while open; the isolate goes when the last one closes). Tests override it
+/// with a [DirectGridGenerator].
+final gridGeneratorProvider = Provider.autoDispose<GridGenerator>((ref) {
   final g = IsolateGridGenerator();
   ref.onDispose(g.dispose);
   return g;
