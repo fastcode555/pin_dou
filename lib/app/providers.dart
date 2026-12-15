@@ -45,9 +45,13 @@ final colorOverridesProvider = StreamProvider.family<Map<String, String>, String
 final paletteRepositoryProvider =
     Provider<PaletteRepository>((ref) => PaletteRepository(rootBundle));
 
+/// Bundled palette as shipped, without corrections.
+final basePaletteProvider = FutureProvider.family<Palette, String>(
+    (ref, id) => ref.watch(paletteRepositoryProvider).loadBase(id));
+
 /// Bundled palette with the user's color corrections applied.
 final paletteProvider = FutureProvider.family<Palette, String>((ref, id) async {
-  final base = await ref.watch(paletteRepositoryProvider).loadBase(id);
+  final base = await ref.watch(basePaletteProvider(id).future);
   final overrides = await ref.watch(colorOverridesProvider(id).future);
   return base.withOverrides(overrides);
 });

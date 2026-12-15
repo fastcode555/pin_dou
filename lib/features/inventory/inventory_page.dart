@@ -5,10 +5,9 @@ import 'package:flutter_tailwind/flutter_tailwind.dart';
 import '../../app/providers.dart';
 import '../../core/color/palette.dart';
 import '../../data/inventory_repository.dart';
-import '../../data/palette_repository.dart';
 import '../../data/settings_repository.dart';
 import '../../res/tailwind_ext.dart';
-import '../common/format.dart';
+import '../common/palette_switcher.dart';
 
 /// F10: which beads I own, per palette.
 class InventoryPage extends ConsumerStatefulWidget {
@@ -36,13 +35,9 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
       appBar: AppBar(title: '我的豆子'.text.f18.medium.mk),
       body: column.crossStretch.children([
         container.ph16.pt8.child(
-          SegmentedButton<String>(
-            segments: [
-              for (final id in paletteIds) ButtonSegment(value: id, label: paletteLabel(id).text.mk),
-            ],
-            selected: {paletteId},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() => _paletteId = s.single),
+          PaletteSwitcher(
+            selected: paletteId,
+            onChanged: (id) => setState(() => _paletteId = id),
           ),
         ),
         if (palette != null) ...[

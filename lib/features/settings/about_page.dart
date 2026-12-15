@@ -1,0 +1,28 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_tailwind/flutter_tailwind.dart';
+
+import '../../res/tailwind_ext.dart';
+
+/// Keep in step with `version:` in pubspec.yaml.
+const appVersion = '0.1.0';
+
+class AboutPage extends StatelessWidget {
+  const AboutPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: '关于'.text.f18.medium.mk),
+        body: column.crossStart.p20.spacing8.children([
+          '拼豆图纸'.text.ink.f22.bold.mk,
+          '版本 $appVersion'.text.inkSub.f14.mk,
+          container.h16.mk,
+          '色卡数据'.text.ink.f16.medium.mk,
+          '色卡数据来自 HansBug/pindou-color-data（MIT License），Copyright (c) 2026 HansBug。'
+                  '屏幕色值仅供参考，请以实物色卡为准。'
+              .text
+              .inkSub
+              .f14
+              .mk,
+        ]),
+      );
+}
