@@ -9,12 +9,14 @@ import '../common/format.dart';
 class ProjectCard extends StatelessWidget {
   final ProjectSummary project;
   final AppSettings settings;
+  final VoidCallback onTap;
   final VoidCallback onMore;
 
   const ProjectCard({
     super.key,
     required this.project,
     required this.settings,
+    required this.onTap,
     required this.onMore,
   });
 
@@ -45,6 +47,6 @@ class ProjectCard extends StatelessWidget {
           formatDate(project.updatedAt).text.inkSub.f11.mk,
         ]),
       ]),
-    );
+    ).click(onTap: onTap);
   }
 }
