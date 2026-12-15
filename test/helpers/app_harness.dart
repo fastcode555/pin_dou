@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +12,16 @@ import 'package:pin_dou/data/db/app_database.dart';
 /// Temp storage root + in-memory database for tests.
 class TestEnv {
   final Directory root = Directory.systemTemp.createTempSync('pindou_test_');
-  final AppDatabase db = AppDatabase(NativeDatabase.memory());
+  // closeStreamsSynchronously: otherwise db.close() waits on fake-async timers in widget tests.
+  final AppDatabase db = _openDb();
+
+  static AppDatabase _openDb() {
+    // Every test gets its own in-memory database; the multi-instance warning does not apply.
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    return AppDatabase(
+      DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
+    );
+  }
 
   List<Override> get overrides => [
         storageRootProvider.overrideWithValue(root),
