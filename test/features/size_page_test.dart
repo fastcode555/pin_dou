@@ -143,6 +143,40 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('applying a width puts the keyboard away', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await tap(t, find.text('按宽度'));
+    await t.enterText(find.byKey(const Key('width-input')), '30');
+    expect(t.testTextInput.isVisible, isTrue);
+    await tap(t, find.text('应用'));
+    expect(t.testTextInput.isVisible, isFalse); // iOS decimal pads have no return key
+    await tearDownApp(t);
+  });
+
+  testWidgets('tapping outside the width field puts the keyboard away', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await tap(t, find.text('按宽度'));
+    await t.enterText(find.byKey(const Key('width-input')), '30');
+    await settle(t); // the field rebuilds as focused before the user taps elsewhere
+    expect(t.testTextInput.isVisible, isTrue);
+    await tap(t, find.text('52 × 52 格'));
+    expect(t.testTextInput.isVisible, isFalse);
+    await tearDownApp(t);
+  });
+
+  testWidgets('fits a small phone with the keyboard up', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    await tap(t, find.text('按宽度'));
+    await t.enterText(find.byKey(const Key('width-input')), '30');
+    await t.binding.setSurfaceSize(const Size(360, 640));
+    t.view.viewInsets = FakeViewPadding(bottom: 280 * t.view.devicePixelRatio);
+    addTearDown(t.view.resetViewInsets);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.byKey(const Key('composition-preview')), findsOneWidget);
+    await tearDownApp(t);
+  });
+
   testWidgets('back from size asks before dropping a new draft', (t) async {
     await openSize(t, solidImage(400, 300, 0xFF336699));
     await t.pageBack();

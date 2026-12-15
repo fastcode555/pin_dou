@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
@@ -22,20 +23,39 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   Future<void> _import(ImportSource source) async {
     if (_busy) return;
     setState(() => _busy = true);
+    final draft = ref.read(draftProvider.notifier);
     try {
       final bytes = await ref.read(imageImporterProvider).pickAndCrop(source);
-      if (bytes == null || !mounted) return; // cancelled
+      if (bytes == null || !mounted) return; // cancelled, or the page was left
       final image = await decodeForProcessing(bytes);
+      if (!mounted) return;
       final png = await encodePng(image);
-      await ref.read(draftProvider.notifier).start(source: image, sourcePng: png);
+      if (!mounted) return;
+      await draft.start(source: image, sourcePng: png);
       if (mounted) context.push('/create/size');
     } on FormatException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: e.message.text.mk));
-      }
+      _toast(e.message);
+    } on PlatformException catch (e) {
+      _toast(switch (e.code) {
+        'camera_access_denied' || 'camera_access_restricted' => '没有相机权限，请到系统设置里允许「拼豆图纸」使用相机',
+        'photo_access_denied' || 'photo_access_restricted' => '没有相册权限，请到系统设置里允许「拼豆图纸」访问照片',
+        _ => _unreadable,
+      });
+    } on Exception {
+      // Cropper or file failures: nothing the user can fix but another picture.
+      _toast(_unreadable);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  static const _unreadable = '这张图片打不开，换一张试试';
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: message.text.mk));
   }
 
   @override

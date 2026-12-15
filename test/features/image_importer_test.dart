@@ -1,0 +1,79 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image_cropper/image_cropper.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:pin_dou/features/import/image_importer.dart';
+
+class _FakePicker extends ImagePicker {
+  XFile? result;
+  ImageSource? source;
+
+  @override
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    bool requestFullMetadata = true,
+  }) async {
+    this.source = source;
+    return result;
+  }
+}
+
+class _FakeCropper extends ImageCropper {
+  CroppedFile? result;
+  String? sourcePath;
+  int? maxWidth;
+  int? maxHeight;
+  ImageCompressFormat? format;
+
+  @override
+  Future<CroppedFile?> cropImage({
+    required String sourcePath,
+    int? maxWidth,
+    int? maxHeight,
+    CropAspectRatio? aspectRatio,
+    ImageCompressFormat compressFormat = ImageCompressFormat.jpg,
+    int compressQuality = 90,
+    List<PlatformUiSettings>? uiSettings,
+  }) async {
+    this.sourcePath = sourcePath;
+    this.maxWidth = maxWidth;
+    this.maxHeight = maxHeight;
+    format = compressFormat;
+    return result;
+  }
+}
+
+void main() {
+  late Directory dir;
+
+  setUp(() => dir = Directory.systemTemp.createTempSync('pindou_import_'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  test('crops the picked photo as PNG no larger than processing uses', () async {
+    final cropped = File('${dir.path}/cropped.png')..writeAsBytesSync([1, 2, 3]);
+    final picker = _FakePicker()..result = XFile('${dir.path}/picked.jpg');
+    final cropper = _FakeCropper()..result = CroppedFile(cropped.path);
+    final bytes = await PickerImageImporter(picker: picker, cropper: cropper).pickAndCrop(ImportSource.camera);
+    expect(bytes, [1, 2, 3]);
+    expect(picker.source, ImageSource.camera);
+    expect(cropper.sourcePath, '${dir.path}/picked.jpg');
+    expect(cropper.format, ImageCompressFormat.png);
+    // Encoding a full-resolution PNG takes seconds on a phone; processing caps at 1600 anyway.
+    expect((cropper.maxWidth, cropper.maxHeight), (1600, 1600));
+  });
+
+  test('cancelling the picker or the cropper gives null', () async {
+    final cropper = _FakeCropper();
+    expect(await PickerImageImporter(picker: _FakePicker(), cropper: cropper).pickAndCrop(ImportSource.gallery),
+        isNull);
+    expect(cropper.sourcePath, isNull);
+    final picker = _FakePicker()..result = XFile('${dir.path}/picked.jpg');
+    expect(await PickerImageImporter(picker: picker, cropper: cropper).pickAndCrop(ImportSource.gallery), isNull);
+    expect(picker.source, ImageSource.gallery);
+  });
+}

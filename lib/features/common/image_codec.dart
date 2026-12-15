@@ -7,9 +7,12 @@ import '../../core/imaging/raster.dart';
 
 const _undecodable = '这张图片打不开，换一张试试';
 
+/// Longest side, in pixels, an imported image is processed at.
+const maxProcessingSide = 1600;
+
 /// Decodes [bytes] with the platform codec, shrinking so the long side is at most
 /// [maxSide] (never enlarging). Pixels are straight (non-premultiplied) RGBA.
-Future<RgbaImage> decodeForProcessing(Uint8List bytes, {int maxSide = 1600}) async {
+Future<RgbaImage> decodeForProcessing(Uint8List bytes, {int maxSide = maxProcessingSide}) async {
   final ui.ImmutableBuffer buffer;
   final ui.ImageDescriptor descriptor;
   try {
@@ -43,8 +46,24 @@ Future<RgbaImage> decodeForProcessing(Uint8List bytes, {int maxSide = 1600}) asy
 /// Uploads [img] (straight RGBA) as a `ui.Image`, e.g. for a CustomPainter.
 Future<ui.Image> rgbaToUiImage(RgbaImage img) {
   final c = Completer<ui.Image>();
-  ui.decodeImageFromPixels(img.pixels, img.width, img.height, ui.PixelFormat.rgba8888, c.complete);
+  ui.decodeImageFromPixels(
+      _premultiplied(img.pixels), img.width, img.height, ui.PixelFormat.rgba8888, c.complete);
   return c.future;
+}
+
+/// `decodeImageFromPixels` reads rgba8888 as premultiplied alpha; [RgbaImage]
+/// is straight. Fully opaque images are passed through without copying.
+Uint8List _premultiplied(Uint8List px) {
+  Uint8List? out;
+  for (var i = 3; i < px.length; i += 4) {
+    final a = px[i];
+    if (a == 255) continue;
+    out ??= Uint8List.fromList(px);
+    out[i - 3] = (px[i - 3] * a + 127) ~/ 255;
+    out[i - 2] = (px[i - 2] * a + 127) ~/ 255;
+    out[i - 1] = (px[i - 1] * a + 127) ~/ 255;
+  }
+  return out ?? px;
 }
 
 /// PNG bytes of [img].

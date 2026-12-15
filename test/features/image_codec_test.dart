@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pin_dou/core/imaging/raster.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
 
 import '../helpers/images.dart';
@@ -12,6 +13,15 @@ void main() {
     expect(out.width, 4);
     expect(out.height, 4);
     expect(out.pixels, src.pixels); // straight alpha: RGB of the translucent pixel unchanged
+  });
+
+  testWidgets('png round trip keeps translucent colors', (t) async {
+    // Soft edges of transparent stickers: RgbaImage is straight alpha, not premultiplied.
+    final src = RgbaImage(3, 1, Uint8List.fromList([100, 50, 20, 128, 128, 128, 128, 128, 10, 200, 30, 200]));
+    final out = (await t.runAsync(() async => decodeForProcessing(await encodePng(src))))!;
+    for (var i = 0; i < src.pixels.length; i++) {
+      expect((out.pixels[i] - src.pixels[i]).abs(), lessThanOrEqualTo(2), reason: 'byte $i: ${out.pixels}');
+    }
   });
 
   testWidgets('downscales long side to 1600, keeps aspect, never upscales', (t) async {

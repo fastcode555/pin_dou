@@ -1,7 +1,8 @@
 import 'dart:collection';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
@@ -13,13 +14,16 @@ import '../helpers/app_harness.dart';
 import '../helpers/images.dart';
 
 class _FakeImporter implements ImageImporter {
-  final results = Queue<Uint8List?>();
+  /// Image bytes, null (cancelled) or an [Exception] to throw.
+  final results = Queue<Object?>();
   final sources = <ImportSource>[];
 
   @override
   Future<Uint8List?> pickAndCrop(ImportSource source) async {
     sources.add(source);
-    return results.removeFirst();
+    final r = results.removeFirst();
+    if (r is Exception) throw r;
+    return r as Uint8List?;
   }
 }
 
@@ -104,6 +108,43 @@ void main() {
     await tap(t, find.text('从相册选择'));
     expect(find.text('这张图片打不开，换一张试试'), findsOneWidget);
     expect(find.text('从相册选择'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('denied camera permission explains how to allow it', (t) async {
+    importer.results.add(PlatformException(code: 'camera_access_denied'));
+    await openImport(t);
+    await tap(t, find.text('拍照'));
+    expect(find.text('没有相机权限，请到系统设置里允许「拼豆图纸」使用相机'), findsOneWidget);
+    expect(find.text('从相册选择'), findsOneWidget);
+    expect(find.text('正在读取图片…'), findsNothing);
+    await tearDownApp(t);
+  });
+
+  testWidgets('other picker or cropper failures show a message', (t) async {
+    importer.results.add(PlatformException(code: 'crop_error'));
+    importer.results.add(const FileSystemException('gone'));
+    await openImport(t);
+    await tap(t, find.text('从相册选择'));
+    expect(find.text('这张图片打不开，换一张试试'), findsOneWidget);
+    await tap(t, find.text('拍照'));
+    expect(find.text('这张图片打不开，换一张试试'), findsOneWidget);
+    expect(find.text('正在读取图片…'), findsNothing);
+    await tearDownApp(t);
+  });
+
+  testWidgets('leaving while the image is read is quiet', (t) async {
+    final png = (await t.runAsync(() => encodePng(solidImage(400, 300, 0xFF3366CC))))!;
+    importer.results.add(png);
+    await openImport(t);
+    Debouncer.instance.resetForTest();
+    await t.tap(find.text('从相册选择'));
+    await t.pump(); // decoding needs real time: still reading
+    expect(find.text('正在读取图片…'), findsOneWidget);
+    await t.pageBack();
+    await settle(t);
+    expect(find.text('从相册选择'), findsNothing);
+    expect(find.text('尺寸与构图'), findsNothing);
     await tearDownApp(t);
   });
 }
