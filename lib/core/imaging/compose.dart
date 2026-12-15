@@ -24,6 +24,15 @@ class Composition {
     this.align = GridAlign.center,
   });
 
+  Composition copyWith({FitMode? fit, double? zoom, double? offsetX, double? offsetY, GridAlign? align}) =>
+      Composition(
+        fit: fit ?? this.fit,
+        zoom: zoom ?? this.zoom,
+        offsetX: offsetX ?? this.offsetX,
+        offsetY: offsetY ?? this.offsetY,
+        align: align ?? this.align,
+      );
+
   @override
   bool operator ==(Object other) =>
       other is Composition &&
@@ -42,12 +51,70 @@ double _origin(double drawn, int out, double offset, GridAlign align) {
   return align == GridAlign.center ? (out - drawn) / 2 : 0;
 }
 
-/// Output pixels per source pixel when placing [src] on [outW]×[outH] per [c].
-double composeScale(RgbaImage src, Composition c, int outW, int outH) {
+double _scale(int srcW, int srcH, Composition c, int outW, int outH) {
   final base = c.fit == FitMode.cover
-      ? math.max(outW / src.width, outH / src.height)
-      : math.min(outW / src.width, outH / src.height);
+      ? math.max(outW / srcW, outH / srcH)
+      : math.min(outW / srcW, outH / srcH);
   return base * c.zoom.clamp(1.0, 8.0);
+}
+
+/// Output pixels per source pixel when placing [src] on [outW]×[outH] per [c].
+double composeScale(RgbaImage src, Composition c, int outW, int outH) =>
+    _scale(src.width, src.height, c, outW, outH);
+
+/// Where a [srcW]×[srcH] image lands on an [outW]×[outH] canvas (canvas units).
+({double left, double top, double width, double height}) composeRect(
+    int srcW, int srcH, Composition c, int outW, int outH) {
+  final s = _scale(srcW, srcH, c, outW, outH);
+  final w = srcW * s, h = srcH * s;
+  return (
+    left: _origin(w, outW, c.offsetX, c.align),
+    top: _origin(h, outH, c.offsetY, c.align),
+    width: w,
+    height: h,
+  );
+}
+
+/// Moves the image by [dx]/[dy] canvas units (positive = right/down). Only an axis
+/// where the image overflows the canvas can move; offsets stay within [-1, 1].
+Composition panComposition(Composition c,
+    {required int srcW,
+    required int srcH,
+    required int outW,
+    required int outH,
+    required double dx,
+    required double dy}) {
+  final r = composeRect(srcW, srcH, c, outW, outH);
+  double shift(double offset, double drawn, int out, double d) {
+    if (drawn <= out) return offset;
+    // origin = (out - drawn) * (offset + 1) / 2, so d(origin) = (out - drawn) / 2 * d(offset).
+    return (offset.clamp(-1.0, 1.0) + 2 * d / (out - drawn)).clamp(-1.0, 1.0);
+  }
+
+  return c.copyWith(
+    offsetX: shift(c.offsetX, r.width, outW, dx),
+    offsetY: shift(c.offsetY, r.height, outH, dy),
+  );
+}
+
+/// Multiplies the zoom by [factor], kept within 1..8.
+Composition zoomComposition(Composition c, double factor) =>
+    c.copyWith(zoom: (c.zoom * factor).clamp(1.0, 8.0));
+
+/// Cells whose centre falls on the image: the expected bead count before
+/// transparency is taken into account.
+int estimateBeadCount(int srcW, int srcH, Composition c, int outW, int outH) {
+  final r = composeRect(srcW, srcH, c, outW, outH);
+  int covered(double start, double size, int out) {
+    var n = 0;
+    for (var i = 0; i < out; i++) {
+      final centre = i + 0.5;
+      if (centre >= start && centre < start + size) n++;
+    }
+    return n;
+  }
+
+  return covered(r.left, r.width, outW) * covered(r.top, r.height, outH);
 }
 
 /// Places [src] onto an [outW]×[outH] canvas per [c]. Pixels outside the
@@ -59,9 +126,9 @@ RgbaImage composeToWork(RgbaImage src, Composition c, int outW, int outH) {
 
   final sw = src.width, sh = src.height;
   final s = composeScale(src, c, outW, outH);
-  final dw = sw * s, dh = sh * s;
-  final x0 = _origin(dw, outW, c.offsetX, c.align);
-  final y0 = _origin(dh, outH, c.offsetY, c.align);
+  final rect = composeRect(sw, sh, c, outW, outH);
+  final dw = rect.width, dh = rect.height;
+  final x0 = rect.left, y0 = rect.top;
   final sp = src.pixels;
 
   for (var oy = 0; oy < outH; oy++) {
