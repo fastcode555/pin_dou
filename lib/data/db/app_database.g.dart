@@ -1468,6 +1468,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities =>
       [projects, inventoryItems, colorOverrides, settingsEntries];
+  @override
+  DriftDatabaseOptions get options =>
+      const DriftDatabaseOptions(storeDateTimeAsText: true);
 }
 
 typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({

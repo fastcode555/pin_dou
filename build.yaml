@@ -6,6 +6,9 @@ targets:
       drift_dev:
         generate_for:
           - lib/data/db/**
+        options:
+          # ISO-8601 text keeps millisecond precision (default is unix seconds).
+          store_date_time_values_as_text: true
       source_gen:combining_builder:
         generate_for:
           - lib/data/db/**
