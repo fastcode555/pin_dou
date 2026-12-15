@@ -21,3 +21,6 @@ String formatBoardSummary({
 
 /// `mard-221` → `MARD 221`
 String paletteLabel(String paletteId) => paletteId.replaceAll('-', ' ').toUpperCase();
+
+/// Default name for a new project: `拼豆 2026-12-15`.
+String defaultProjectName(DateTime now) => '拼豆 ${formatDate(now)}';

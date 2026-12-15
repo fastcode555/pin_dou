@@ -1,10 +1,14 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pin_dou/core/boards/board_layout.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
+import 'package:pin_dou/core/imaging/compose.dart';
+import 'package:pin_dou/core/imaging/params.dart';
 import 'package:pin_dou/data/db/app_database.dart';
 import 'package:pin_dou/data/project_store.dart';
 
@@ -119,4 +123,52 @@ void main() {
     await store.delete(b);
     expect(await store.watchAll().first, isEmpty);
   });
+
+  test('loadForEditing returns setup and source bytes', () async {
+    final setup = ProjectSetup(
+      paletteId: 'mard-291',
+      board: BoardType.pegs78,
+      cols: 2,
+      rows: 3,
+      params: ProcessParams.forPreset(Preset.pet).copyWith(colorCount: 13),
+      composition: const Composition(fit: FitMode.contain, zoom: 2, offsetX: 0.5, align: GridAlign.topLeft),
+    );
+    final source = Uint8List.fromList([9, 8, 7]);
+    final id = await store.create(
+        name: '小狗', setup: setup, sourcePng: source, grid: BeadGrid(156, 234, 'mard-291'), thumbnailPng: tinyPng());
+    final loaded = await store.loadForEditing(id);
+    expect(loaded.name, '小狗');
+    expect(loaded.setup.paletteId, 'mard-291');
+    expect(loaded.setup.board, BoardType.pegs78);
+    expect((loaded.setup.cols, loaded.setup.rows), (2, 3));
+    expect(loaded.setup.params, setup.params);
+    expect(loaded.setup.composition, setup.composition);
+    expect(loaded.sourcePng, source);
+  });
+
+  test('update overwrites grid and thumbnail, resets progress, keeps source', () async {
+    final id = await create('小猫');
+    final other = await create('别的');
+    await (db.update(db.projects)..where((t) => t.id.equals(id)))
+        .write(const ProjectsCompanion(progressJson: Value('{"A1":"x"}'), hasManualEdits: Value(true)));
+    final before = (await (db.select(db.projects)..where((t) => t.id.equals(id))).getSingle());
+    final sourceBefore = store.sourceFile(id).readAsBytesSync();
+
+    final grid = BeadGrid(104, 52, 'mard-221')..set(3, 3, 7);
+    final thumb = Uint8List.fromList([42, 42]);
+    await store.update(id, setup: testSetup(cols: 2), grid: grid, thumbnailPng: thumb);
+
+    final row = await (db.select(db.projects)..where((t) => t.id.equals(id))).getSingle();
+    expect(row.progressJson, '{}');
+    expect(row.hasManualEdits, isFalse);
+    expect(row.cols, 2);
+    expect(row.updatedAt.isAfter(before.updatedAt), isTrue);
+    expect((await store.loadGrid(id)).cells, grid.cells);
+    expect(File(p.join(store.projectDir(id).path, 'thumb.png')).readAsBytesSync(), thumb);
+    expect(store.sourceFile(id).readAsBytesSync(), sourceBefore);
+    final list = await store.watchAll().first;
+    expect(list.first.id, id);
+    expect(list.map((e) => e.id), contains(other));
+  });
 }
+

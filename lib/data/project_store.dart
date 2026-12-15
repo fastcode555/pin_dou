@@ -155,6 +155,44 @@ class ProjectStore {
     return decodeGrid(await _file(id, row.gridFile).readAsBytes());
   }
 
+  /// Name, setup and source image bytes, for re-tuning a saved project.
+  Future<({String name, ProjectSetup setup, Uint8List sourcePng})> loadForEditing(int id) async {
+    final row = await _row(id);
+    return (
+      name: row.name,
+      setup: ProjectSetup(
+        paletteId: row.paletteId,
+        board: _boardFor(row.boardPegs),
+        cols: row.cols,
+        rows: row.rows,
+        params: paramsFromJson(jsonDecode(row.paramsJson) as Map<String, Object?>),
+        composition: compositionFromJson(jsonDecode(row.compositionJson) as Map<String, Object?>),
+      ),
+      sourcePng: await _file(id, row.sourceFile).readAsBytes(),
+    );
+  }
+
+  /// Replaces the generated pattern. Progress no longer matches the new grid, so it is
+  /// cleared (design §8.1); the source image is kept.
+  Future<void> update(int id,
+      {required ProjectSetup setup, required BeadGrid grid, required Uint8List thumbnailPng}) async {
+    final row = await _row(id);
+    await projectDir(id).create(recursive: true);
+    await _file(id, row.gridFile).writeAsBytes(encodeGrid(grid));
+    await _file(id, row.thumbnailFile).writeAsBytes(thumbnailPng);
+    await (db.update(db.projects)..where((t) => t.id.equals(id))).write(ProjectsCompanion(
+      paletteId: Value(setup.paletteId),
+      boardPegs: Value(setup.board.pegs),
+      cols: Value(setup.cols),
+      rows: Value(setup.rows),
+      paramsJson: Value(jsonEncode(paramsToJson(setup.params))),
+      compositionJson: Value(jsonEncode(compositionToJson(setup.composition))),
+      hasManualEdits: const Value(false),
+      progressJson: const Value('{}'),
+      updatedAt: Value(_now()),
+    ));
+  }
+
   Future<void> rename(int id, String name) async {
     final n = _validName(name);
     await (db.update(db.projects)..where((t) => t.id.equals(id)))
