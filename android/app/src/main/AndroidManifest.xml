@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="pin_dou"
+        android:label="拼豆图纸"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
