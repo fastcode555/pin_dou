@@ -23,3 +23,37 @@ RgbaImage gridToRaster(BeadGrid g, Palette p, {int cellPx = 1}) {
   }
   return RgbaImage(w, h, out);
 }
+
+/// Color drawn for beads outside the highlighted color.
+const int dimmedArgb = 0xFFE4E4E4;
+
+/// Renders the cells of [r], one pixel per cell; empty cells are transparent.
+///
+/// With [highlight] (a palette index), beads of other colors are drawn
+/// [dimmedArgb]. Beads for which [placed] (given the cell's row-major index
+/// inside [r]) is true fade 75% toward white. [mirrored] flips columns, as
+/// seen from the back of the board.
+RgbaImage regionToRaster(BeadGrid g, Palette p, GridRect r,
+    {int? highlight, bool Function(int local)? placed, bool mirrored = false}) {
+  final out = Uint8List(r.width * r.height * 4);
+  for (var y = 0; y < r.height; y++) {
+    final row = (r.y + y) * g.width + r.x;
+    for (var x = 0; x < r.width; x++) {
+      final v = g.cells[row + x];
+      if (v == 0) continue;
+      final argb = highlight != null && v - 1 != highlight ? dimmedArgb : p.colors[v - 1].argb;
+      var red = (argb >> 16) & 0xFF, green = (argb >> 8) & 0xFF, blue = argb & 0xFF;
+      if (placed != null && placed(y * r.width + x)) {
+        red = (red + 3 * 255) ~/ 4;
+        green = (green + 3 * 255) ~/ 4;
+        blue = (blue + 3 * 255) ~/ 4;
+      }
+      final i = (y * r.width + (mirrored ? r.width - 1 - x : x)) * 4;
+      out[i] = red;
+      out[i + 1] = green;
+      out[i + 2] = blue;
+      out[i + 3] = 255;
+    }
+  }
+  return RgbaImage(r.width, r.height, out);
+}
