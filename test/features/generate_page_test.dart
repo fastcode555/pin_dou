@@ -184,7 +184,7 @@ void main() {
     await tap(t, find.text('下一步'));
     expect(find.byType(GeneratePage), findsOneWidget);
     expect(spy.disposed, isFalse);
-    await t.pageBack();
+    await t.tapBack();
     await settle(t);
     expect(find.byType(GeneratePage), findsNothing);
     expect(spy.disposed, isTrue);
@@ -195,7 +195,7 @@ void main() {
     await openGenerate(t, route: '/create/size');
     await tap(t, find.text('下一步'));
     expect(find.byType(GeneratePage), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await settle(t);
     expect(find.text('放弃这个新作品？'), findsNothing);
     expect(find.text('尺寸与构图'), findsOneWidget);

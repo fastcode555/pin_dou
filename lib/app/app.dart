@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,6 +16,14 @@ class PinDouApp extends StatelessWidget {
       title: '拼豆图纸',
       debugShowCheckedModeBanner: false,
       routerConfig: router,
+      // A Chinese-only app: system widgets (tooltips, pickers, text menus) match.
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: const [Locale('zh', 'CN')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colours.brand),
         scaffoldBackgroundColor: Colours.bg,

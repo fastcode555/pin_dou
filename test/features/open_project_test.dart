@@ -127,7 +127,7 @@ void main() {
     await pumpApp(t);
     await openCard(t, '小狗');
     await tap(t, find.text('风景'));
-    await t.pageBack();
+    await t.tapBack();
     await settle(t);
     expect(find.text('放弃这次修改？'), findsOneWidget);
     await tap(t, find.text('放弃'));
@@ -137,7 +137,7 @@ void main() {
 
     await openCard(t, '小狗');
     expect(container(t).read(draftProvider)!.params.preset, Preset.pet); // the change was dropped
-    await t.pageBack();
+    await t.tapBack();
     await settle(t);
     expect(find.text('放弃这次修改？'), findsNothing);
     expect(find.byType(GeneratePage), findsNothing);

@@ -29,6 +29,7 @@ class _FakeCropper extends ImageCropper {
   int? maxWidth;
   int? maxHeight;
   ImageCompressFormat? format;
+  List<PlatformUiSettings>? uiSettings;
 
   @override
   Future<CroppedFile?> cropImage({
@@ -44,6 +45,7 @@ class _FakeCropper extends ImageCropper {
     this.maxWidth = maxWidth;
     this.maxHeight = maxHeight;
     format = compressFormat;
+    this.uiSettings = uiSettings;
     return result;
   }
 }
@@ -84,6 +86,18 @@ void main() {
     final result = await PickerImageImporter(picker: picker, cropper: _FakeCropper()).pickAndCrop(ImportSource.gallery);
     expect(result, isNull);
     expect(picked.existsSync(), isFalse);
+  });
+
+  test('cropper screens are titled in Chinese', () async {
+    final cropped = File('${dir.path}/cropped.png')..writeAsBytesSync([1]);
+    final picker = _FakePicker()..result = XFile('${dir.path}/picked.jpg');
+    final cropper = _FakeCropper()..result = CroppedFile(cropped.path);
+    await PickerImageImporter(picker: picker, cropper: cropper).pickAndCrop(ImportSource.gallery);
+    final ios = cropper.uiSettings!.whereType<IOSUiSettings>().single;
+    expect(ios.title, '裁剪');
+    expect(ios.doneButtonTitle, '完成');
+    expect(ios.cancelButtonTitle, '取消');
+    expect(cropper.uiSettings!.whereType<AndroidUiSettings>().single.toolbarTitle, '裁剪');
   });
 
   test('cancelling the picker or the cropper gives null', () async {

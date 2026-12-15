@@ -226,12 +226,12 @@ void main() {
 
   testWidgets('back from size asks before dropping a new draft', (t) async {
     await openSize(t, solidImage(400, 300, 0xFF336699));
-    await t.pageBack();
+    await t.tapBack();
     await settle(t);
     expect(find.text('放弃这个新作品？'), findsOneWidget);
     await tap(t, find.text('继续编辑'));
     expect(find.text('尺寸与构图'), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await settle(t);
     await tap(t, find.text('放弃'));
     expect(find.text('尺寸与构图'), findsNothing);

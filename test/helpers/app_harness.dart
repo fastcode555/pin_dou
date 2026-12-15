@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/app/app.dart';
 import 'package:pin_dou/app/providers.dart';
 import 'package:pin_dou/app/router.dart';
@@ -53,4 +54,10 @@ class TestEnv {
     await db.close();
     if (root.existsSync()) root.deleteSync(recursive: true);
   }
+}
+
+extension ChineseBack on WidgetTester {
+  /// Taps the app bar's back button. [WidgetTester.pageBack] looks for the
+  /// English 'Back' tooltip, and the app is localized to Chinese.
+  Future<void> tapBack() => tap(find.byTooltip('返回'));
 }

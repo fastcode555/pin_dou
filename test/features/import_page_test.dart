@@ -141,7 +141,7 @@ void main() {
     await t.tap(find.text('从相册选择'));
     await t.pump(); // decoding needs real time: still reading
     expect(find.text('正在读取图片…'), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await settle(t);
     expect(find.text('从相册选择'), findsNothing);
     expect(find.text('尺寸与构图'), findsNothing);

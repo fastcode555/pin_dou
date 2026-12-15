@@ -44,7 +44,12 @@ class PickerImageImporter implements ImageImporter {
             lockAspectRatio: false,
             initAspectRatio: CropAspectRatioPreset.original,
           ),
-          IOSUiSettings(title: '裁剪', aspectRatioLockEnabled: false),
+          IOSUiSettings(
+            title: '裁剪',
+            doneButtonTitle: '完成',
+            cancelButtonTitle: '取消',
+            aspectRatioLockEnabled: false,
+          ),
         ],
       );
     } catch (_) {
