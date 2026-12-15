@@ -26,6 +26,12 @@ void main() {
     expect((r.width, r.height), (3, 2));
   });
 
+  test('placedArgb mixes a color three parts white', () {
+    expect(placedArgb(0xFF000000), 0xFFBFBFBF);
+    expect(placedArgb(0xFF102030), 0xFFC3C7CB);
+    expect(placedArgb(0xFFFFFFFF), 0xFFFFFFFF);
+  });
+
   group('regionToRaster', () {
     final palette = Palette('t', 'T', 2.6, [
       PaletteColor('A1', 'a', 0xFF102030),

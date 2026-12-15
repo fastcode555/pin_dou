@@ -11,6 +11,7 @@ import 'package:pin_dou/app/providers.dart';
 import 'package:pin_dou/app/router.dart';
 import 'package:pin_dou/core/imaging/generation.dart';
 import 'package:pin_dou/data/db/app_database.dart';
+import 'package:pin_dou/features/bead/screen_awake.dart';
 import 'package:pin_dou/features/import/image_importer.dart';
 
 /// Temp storage root + in-memory database for tests.
@@ -31,6 +32,9 @@ class TestEnv {
   // closeStreamsSynchronously: otherwise db.close() waits on fake-async timers in widget tests.
   final AppDatabase db = _openDb();
 
+  /// Stands in for the wake lock, which has no platform side in tests.
+  final FakeScreenAwake screenAwake = FakeScreenAwake();
+
   static AppDatabase _openDb() {
     // Every test gets its own in-memory database; the multi-instance warning does not apply.
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -43,6 +47,7 @@ class TestEnv {
         storageRootProvider.overrideWithValue(root),
         appDatabaseProvider.overrideWithValue(db),
         generatorOverride ?? gridGeneratorProvider.overrideWithValue(DirectGridGenerator()),
+        screenAwakeProvider.overrideWithValue(screenAwake),
         if (importer != null) imageImporterProvider.overrideWithValue(importer!),
       ];
 
@@ -54,6 +59,16 @@ class TestEnv {
     await db.close();
     if (root.existsSync()) root.deleteSync(recursive: true);
   }
+}
+
+class FakeScreenAwake implements ScreenAwake {
+  bool awake = false;
+
+  @override
+  Future<void> enable() async => awake = true;
+
+  @override
+  Future<void> disable() async => awake = false;
 }
 
 extension ChineseBack on WidgetTester {
