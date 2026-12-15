@@ -43,7 +43,9 @@ dependencies:
   flutter_tailwind:
     path: ../flutter_tailwind
   image_picker: 1.2.0
-  image_cropper: 10.0.0+1
+  image_cropper: 9.1.0
+  # image_cropper 10 / platform_interface 7.2 need Flutter >= 3.29 (Color.toARGB32).
+  image_cropper_platform_interface: 7.1.0
 
 dev_dependencies:
   flutter_test:

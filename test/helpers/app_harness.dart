@@ -8,11 +8,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pin_dou/app/app.dart';
 import 'package:pin_dou/app/providers.dart';
 import 'package:pin_dou/app/router.dart';
+import 'package:pin_dou/core/imaging/generation.dart';
 import 'package:pin_dou/data/db/app_database.dart';
+import 'package:pin_dou/features/import/image_importer.dart';
 
 /// Temp storage root + in-memory database for tests.
 class TestEnv {
-  TestEnv() {
+  /// Replaces the photo picker; null keeps the real one (never reached in tests).
+  final ImageImporter? importer;
+
+  TestEnv({this.importer}) {
     // rootBundle caches asset futures globally; one created in an earlier test's fake-async
     // zone never completes in the next test.
     rootBundle.clear();
@@ -33,6 +38,8 @@ class TestEnv {
   List<Override> get overrides => [
         storageRootProvider.overrideWithValue(root),
         appDatabaseProvider.overrideWithValue(db),
+        gridGeneratorProvider.overrideWithValue(DirectGridGenerator()),
+        if (importer != null) imageImporterProvider.overrideWithValue(importer!),
       ];
 
   Widget app() => ProviderScope(overrides: overrides, child: PinDouApp(router: buildRouter()));

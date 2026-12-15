@@ -1,5 +1,8 @@
 import 'package:go_router/go_router.dart';
 
+import '../features/generate/generate_page.dart';
+import '../features/generate/size_page.dart';
+import '../features/import/import_page.dart';
 import '../features/inventory/inventory_page.dart';
 import '../features/projects/projects_page.dart';
 import '../features/settings/about_page.dart';
@@ -10,6 +13,9 @@ import 'home_shell.dart';
 GoRouter buildRouter() => GoRouter(
       initialLocation: '/projects',
       routes: [
+        GoRoute(path: '/create/import', builder: (_, __) => const ImportPage()),
+        GoRoute(path: '/create/size', builder: (_, __) => const SizePage()),
+        GoRoute(path: '/create/generate', builder: (_, __) => const GeneratePage()),
         StatefulShellRoute.indexedStack(
           builder: (context, state, shell) => HomeShell(shell: shell),
           branches: [

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../data/project_store.dart';
@@ -18,9 +19,21 @@ class ProjectsPage extends ConsumerWidget {
     return Scaffold(
       key: const Key('page-projects'),
       appBar: AppBar(title: '我的作品'.text.f18.medium.mk),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('new-project'),
+        onPressed: () => context.push('/create/import'),
+        icon: const Icon(Icons.add),
+        label: '新建'.text.mk,
+      ),
       body: projects.when(
         data: (list) => list.isEmpty
-            ? container.center.child('还没有作品'.text.inkSub.f14.mk)
+            ? container.center.child(column.min.spacing12.children([
+                '还没有作品'.text.inkSub.f14.mk,
+                FilledButton(
+                  onPressed: () => context.push('/create/import'),
+                  child: '从一张图片开始'.text.mk,
+                ),
+              ]))
             : gridview.crossAxisCount2.ratio75.p16.crossSpacing12.mainSpacing12
                 .dataBuilder<ProjectSummary>(
                 list,
