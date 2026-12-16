@@ -127,6 +127,19 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('the default tolerance keeps a light subject on white', (t) async {
+    // Light skin (255, 224, 196) without an outline, touching nothing but the white background.
+    await openBackground(t, picture(40, 40, (x, y) => x >= 12 && x < 28 && y >= 12 && y < 28 ? 0xFFFFE0C4 : 0xFFFFFFFF));
+    await press(t, 'bg-solid');
+    await next(t);
+    expect(find.text('尺寸与构图'), findsOneWidget, reason: 'the subject must not go with the background');
+    final s = draft(t)!.source;
+    expect(alphaAt(s, 0, 0), 0);
+    expect(alphaAt(s, 12, 12), 255, reason: 'the subject where it meets the background');
+    expect(alphaAt(s, 20, 20), 255);
+    await tearDownApp(t);
+  });
+
   testWidgets('the wand removes the region that is tapped', (t) async {
     await openBackground(t, redSquare(hole: true));
     await press(t, 'tool-wand');

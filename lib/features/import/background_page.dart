@@ -53,7 +53,10 @@ class _BackgroundPageState extends ConsumerState<BackgroundPage> {
 
   _Tool _tool = _Tool.move;
   double _brush = 24;
-  int _tolerance = 20;
+
+  /// 10 ≈ RGB distance 44: room for JPEG noise in a flat background, but light skin, pastels and light grey
+  /// (66–78 from white) stay when they sit on white. 20 took them all.
+  int _tolerance = 10;
   bool _busy = false;
   bool? _canAuto;
   final _view = TransformationController();
