@@ -11,6 +11,7 @@ import 'package:pin_dou/data/project_store.dart';
 import 'package:pin_dou/features/bead/bead_mode_page.dart';
 import 'package:pin_dou/features/create/draft.dart';
 import 'package:pin_dou/features/editor/editor_page.dart';
+import 'package:pin_dou/features/export/export_page.dart';
 import 'package:pin_dou/features/generate/generate_page.dart';
 import 'package:pin_dou/features/generate/size_page.dart';
 import 'package:pin_dou/features/project/project_page.dart';
@@ -155,6 +156,16 @@ void main() {
     await tap(t, find.byKey(const Key('usage')));
     await settleUntil(t, () => shown(find.byKey(const Key('page-usage'))));
     expect(t.widget<UsagePage>(find.byType(UsagePage)).projectId, id);
+    await tearDownApp(t);
+  });
+
+  testWidgets('export opens the export page', (t) async {
+    final id = (await t.runAsync(() => seedProject(env)))!;
+    await openProject(t, id);
+    expect(find.byTooltip('导出'), findsOneWidget);
+    await tap(t, find.byKey(const Key('export')));
+    await settleUntil(t, () => shown(find.byKey(const Key('page-export'))));
+    expect(t.widget<ExportPage>(find.byType(ExportPage)).projectId, id);
     await tearDownApp(t);
   });
 

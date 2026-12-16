@@ -82,14 +82,19 @@ class FakeExportSink implements ExportSink {
   final texts = <String>[];
   final printed = <({ExportFile pdf, Paper paper})>[];
 
-  @override
-  Future<void> share(List<ExportFile> files) async => shared.add(files);
+  /// Thrown by every call when set, as a failing share sheet or printer would.
+  Object? error;
 
   @override
-  Future<void> shareText(String text) async => texts.add(text);
+  Future<void> share(List<ExportFile> files) async => shared.add(_check(files));
 
   @override
-  Future<void> printPdf(ExportFile pdf, {required Paper paper}) async => printed.add((pdf: pdf, paper: paper));
+  Future<void> shareText(String text) async => texts.add(_check(text));
+
+  @override
+  Future<void> printPdf(ExportFile pdf, {required Paper paper}) async => printed.add((pdf: _check(pdf), paper: paper));
+
+  T _check<T>(T value) => error == null ? value : throw error!;
 }
 
 extension ChineseBack on WidgetTester {

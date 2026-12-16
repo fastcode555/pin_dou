@@ -1,0 +1,215 @@
+import 'dart:isolate';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tailwind/flutter_tailwind.dart';
+
+import '../../app/providers.dart';
+import '../../core/boards/print_plan.dart';
+import '../../core/boards/print_sheets.dart';
+import '../../core/boards/usage.dart';
+import '../../core/color/palette.dart';
+import '../../core/grid/bead_grid.dart';
+import '../../data/project_store.dart';
+import '../../data/settings_repository.dart';
+import '../../res/tailwind_ext.dart';
+import '../common/format.dart';
+import '../project/project_loader.dart';
+import 'export_sink.dart';
+import 'pattern_pdf.dart';
+import 'pattern_png.dart';
+import 'usage_text.dart';
+
+/// F9: print the pattern 1:1, or share it as a PDF, PNGs or the usage list.
+class ExportPage extends StatelessWidget {
+  final int projectId;
+
+  const ExportPage({super.key, required this.projectId});
+
+  @override
+  Widget build(BuildContext context) => ProjectLoader(
+        key: const Key('page-export'),
+        id: projectId,
+        builder: (context, detail, palette) => _Export(detail: detail, palette: palette),
+      );
+}
+
+class _Export extends ConsumerStatefulWidget {
+  final ProjectDetail detail;
+  final Palette palette;
+
+  const _Export({required this.detail, required this.palette});
+
+  @override
+  ConsumerState<_Export> createState() => _ExportState();
+}
+
+class _ExportState extends ConsumerState<_Export> {
+  bool _mirrored = false;
+
+  /// Paper picked on this page; null follows the settings.
+  Paper? _paper;
+
+  /// An export is being made: every option and action waits for it.
+  bool _busy = false;
+
+  late final Set<String> _empty = emptyBoards(_grid, _info.layout);
+
+  ProjectInfo get _info => widget.detail.info;
+
+  BeadGrid get _grid => widget.detail.grid;
+
+  AppSettings get _settings => ref.read(settingsProvider).valueOrNull ?? AppSettings.defaults;
+
+  ExportSink get _sink => ref.read(exportSinkProvider);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(settingsProvider).valueOrNull ?? AppSettings.defaults;
+    final paper = _paper ?? s.paper;
+    final layout = _info.layout;
+    final sheets = planSheets(layout, paper, pitchMm: s.pitchMm, mirrored: _mirrored, skip: _empty).length;
+    final nothing = _empty.length == layout.boardIds.length;
+    final canExport = !_busy && !nothing;
+    return Scaffold(
+      appBar: AppBar(title: '导出'.text.f18.medium.mk),
+      body: ListView(children: [
+        SwitchListTile(
+          key: const Key('export-mirror'),
+          title: '镜像（左右翻转）'.text.mk,
+          value: _mirrored,
+          onChanged: _busy ? null : (v) => setState(() => _mirrored = v),
+        ),
+        row.ph16.spacing8.children([
+          '纸张'.text.ink.f15.mk,
+          for (final p in Paper.values)
+            ChoiceChip(
+              key: Key('paper-${p.name}'),
+              label: p.name.toUpperCase().text.mk,
+              selected: paper == p,
+              showCheckmark: false,
+              onSelected: _busy ? null : (_) => setState(() => _paper = p),
+            ),
+        ]),
+        container.ph16.pt12.pb8
+            .child('钉距 ${s.pitchMm.toStringAsFixed(2)} mm · $sheets 页图纸 + 缩略图和用量清单'.text.inkSub.f14.mk),
+        if (nothing) container.ph16.pb8.child('图纸是空的，没有可导出的内容'.text.danger.f14.mk),
+        SizedBox(height: 4, child: _busy ? const LinearProgressIndicator() : null),
+        _action('export-print', Icons.print_outlined, '打印', canExport, _print),
+        _action('export-pdf', Icons.picture_as_pdf_outlined, '分享 PDF', canExport, _sharePdf),
+        _action('export-png', Icons.image_outlined, '分享整张图 PNG', canExport, _shareWholePng),
+        _action('export-board-pngs', Icons.grid_view, '分享每块板 PNG', canExport, _shareBoardPngs),
+        const Divider(),
+        _action('export-copy-usage', Icons.copy_outlined, '复制用量清单', !_busy, _copyUsage),
+        _action('export-share-usage', Icons.share_outlined, '分享用量清单', !_busy, _shareUsage),
+      ]),
+    );
+  }
+
+  Widget _action(String key, IconData icon, String title, bool enabled, Future<void> Function() job) => ListTile(
+        key: Key(key),
+        leading: Icon(icon),
+        title: title.text.mk,
+        enabled: enabled,
+        onTap: () => _run(job),
+      );
+
+  Future<void> _run(Future<void> Function() job) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await job();
+    } catch (e) {
+      if (mounted) _say('导出失败：$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: message.text.mk));
+
+  Future<ExportFile> _pdf(Paper paper) async {
+    final s = _settings;
+    final font = await rootBundle.load('assets/fonts/DroidSansFallback.ttf');
+    final bytes = await _buildPdf(PdfRequest(
+      grid: _grid,
+      palette: widget.palette,
+      layout: _info.layout,
+      paper: paper,
+      pitchMm: s.pitchMm,
+      shrinkPct: s.shrinkPct,
+      mirrored: _mirrored,
+      title: _info.name,
+      cjkFont: font.buffer.asUint8List(font.offsetInBytes, font.lengthInBytes),
+    ));
+    return ExportFile(exportFileName(_info.name, '图纸', 'pdf'), 'application/pdf', bytes);
+  }
+
+  /// On another isolate, as a large pattern takes seconds. Static, so the
+  /// closure sent there holds the request and nothing of the page.
+  static Future<Uint8List> _buildPdf(PdfRequest r) => Isolate.run(() => buildPatternPdf(r));
+
+  Future<void> _print() async {
+    final paper = _paper ?? _settings.paper;
+    final pdf = await _pdf(paper);
+    if (mounted) await _sink.printPdf(pdf, paper: paper);
+  }
+
+  Future<void> _sharePdf() async {
+    final pdf = await _pdf(_paper ?? _settings.paper);
+    if (mounted) await _sink.share([pdf]);
+  }
+
+  Future<void> _shareWholePng() async {
+    final g = _grid;
+    final png = await renderPatternPng(
+      grid: g,
+      palette: widget.palette,
+      region: GridRect(0, 0, g.width, g.height),
+      cellPx: wholePatternCellPx(g.width, g.height),
+      mirrored: _mirrored,
+      boardEvery: _info.board.pegs,
+      title: _pngTitle('全图'),
+    );
+    if (mounted) await _sink.share([ExportFile(exportFileName(_info.name, '全图', 'png'), 'image/png', png)]);
+  }
+
+  Future<void> _shareBoardPngs() async {
+    final layout = _info.layout;
+    final files = <ExportFile>[];
+    for (final board in layout.boardIds) {
+      if (_empty.contains(board)) continue;
+      final png = await renderPatternPng(
+        grid: _grid,
+        palette: widget.palette,
+        region: layout.rectOf(board),
+        cellPx: 32,
+        mirrored: _mirrored,
+        title: _pngTitle(board),
+      );
+      if (!mounted) return;
+      files.add(ExportFile(exportFileName(_info.name, board, 'png'), 'image/png', png));
+    }
+    await _sink.share(files);
+  }
+
+  String _pngTitle(String part) => '${_info.name} · $part${_mirrored ? ' · 镜像' : ''}';
+
+  String _usageText() {
+    final s = _settings, info = _info;
+    return usageText(
+      title: info.name,
+      boardSummary: formatBoardSummary(
+          board: info.board, cols: info.cols, rows: info.rows, pitchMm: s.pitchMm, shrinkPct: s.shrinkPct),
+      rows: usageRows(_grid.counts(), widget.palette),
+    );
+  }
+
+  Future<void> _copyUsage() async {
+    await Clipboard.setData(ClipboardData(text: _usageText()));
+    if (mounted) _say('已复制用量清单');
+  }
+
+  Future<void> _shareUsage() => _sink.shareText(_usageText());
+}

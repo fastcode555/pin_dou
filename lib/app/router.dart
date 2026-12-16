@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/bead/bead_mode_page.dart';
 import '../features/editor/editor_page.dart';
+import '../features/export/export_page.dart';
 import '../features/generate/generate_page.dart';
 import '../features/generate/size_page.dart';
 import '../features/import/import_page.dart';
@@ -55,6 +56,11 @@ GoRouter buildRouter() {
                       path: 'usage',
                       parentNavigatorKey: rootKey,
                       builder: (_, s) => UsagePage(projectId: _projectId(s)),
+                    ),
+                    GoRoute(
+                      path: 'export',
+                      parentNavigatorKey: rootKey,
+                      builder: (_, s) => ExportPage(projectId: _projectId(s)),
                     ),
                   ],
                 ),

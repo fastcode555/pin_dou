@@ -97,6 +97,12 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
       appBar: AppBar(
         title: info.name.text.f18.medium.mk,
         actions: [
+          IconButton(
+            key: const Key('export'),
+            tooltip: '导出',
+            icon: const Icon(Icons.ios_share),
+            onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/projects/${info.id}/export')),
+          ),
           PopupMenuButton<_Retune>(
             key: const Key('project-menu'),
             enabled: !_opening,
