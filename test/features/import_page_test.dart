@@ -79,13 +79,13 @@ void main() {
     await tearDownApp(t);
   });
 
-  testWidgets('picking an image starts a draft and goes to size page', (t) async {
+  testWidgets('import goes to background removal', (t) async {
     final png = (await t.runAsync(() => encodePng(solidImage(400, 300, 0xFF3366CC))))!;
     importer.results.add(png);
     await openImport(t);
     await tap(t, find.text('从相册选择'));
     expect(importer.sources, [ImportSource.gallery]);
-    expect(find.text('尺寸与构图'), findsOneWidget);
+    expect(find.byKey(const Key('page-background')), findsOneWidget);
     final draft = container(t).read(draftProvider)!;
     expect((draft.source.width, draft.source.height), (400, 300));
     await tearDownApp(t);
@@ -144,7 +144,7 @@ void main() {
     await t.tapBack();
     await settle(t);
     expect(find.text('从相册选择'), findsNothing);
-    expect(find.text('尺寸与构图'), findsNothing);
+    expect(find.byKey(const Key('page-background')), findsNothing);
     await tearDownApp(t);
   });
 }

@@ -60,6 +60,8 @@ class Draft {
   Draft copyWith({
     int? projectId,
     String? name,
+    RgbaImage? source,
+    Uint8List? sourcePng,
     String? paletteId,
     BoardType? board,
     int? cols,
@@ -71,8 +73,8 @@ class Draft {
       Draft(
         projectId: projectId ?? this.projectId,
         name: name ?? this.name,
-        source: source,
-        sourcePng: sourcePng,
+        source: source ?? this.source,
+        sourcePng: sourcePng ?? this.sourcePng,
         paletteId: paletteId ?? this.paletteId,
         board: board ?? this.board,
         cols: cols ?? this.cols,
@@ -144,6 +146,9 @@ class DraftNotifier extends Notifier<Draft?> {
   void setParams(ProcessParams p) => _edit((d) => d.copyWith(params: p));
 
   void setPalette(String id) => _edit((d) => d.copyWith(paletteId: id));
+
+  /// Replaces the picture (background removal bakes its mask into the alpha); [png] is what gets saved.
+  void setSource(RgbaImage source, Uint8List png) => _edit((d) => d.copyWith(source: source, sourcePng: png));
 
   /// Saves the draft (create or overwrite) and returns the project id.
   Future<int> save({required BeadGrid grid, required Palette palette, String? name}) async {

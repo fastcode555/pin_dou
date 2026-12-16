@@ -32,7 +32,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
       final png = await encodePng(image);
       if (!mounted) return;
       await draft.start(source: image, sourcePng: png);
-      if (mounted) context.push('/create/size');
+      if (mounted) context.push('/create/background');
     } on FormatException catch (e) {
       _toast(e.message);
     } on PlatformException catch (e) {

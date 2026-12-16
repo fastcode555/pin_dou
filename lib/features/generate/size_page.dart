@@ -22,7 +22,8 @@ import 'composition_preview.dart';
 
 /// F3: board type and count (by boards or by finished width) plus composition.
 class SizePage extends ConsumerStatefulWidget {
-  /// 'generate' when opened from the generate page, which it then returns to.
+  /// 'generate' when opened from the generate page, which it then returns to;
+  /// 'background' when opened from background removal, which back returns to without asking.
   final String? from;
 
   const SizePage({super.key, this.from});
@@ -139,8 +140,9 @@ class _SizePageState extends ConsumerState<SizePage> {
     final beads = estimateBeadCount(d.source.width, d.source.height, d.composition, gw, gh);
 
     return PopScope(
-      // Going back to the import step leaves the flow: ask before dropping work.
-      canPop: _fromGenerate || !d.dirty || _leaving,
+      // Going back to the import step leaves the flow: ask before dropping work. Background
+      // removal is still part of it, so going back there keeps everything.
+      canPop: _fromGenerate || widget.from == 'background' || !d.dirty || _leaving,
       onPopInvokedWithResult: (didPop, _) => _onPop(didPop, d),
       child: Scaffold(
         appBar: AppBar(title: '尺寸与构图'.text.f18.medium.mk),

@@ -6,6 +6,7 @@ import '../features/editor/editor_page.dart';
 import '../features/export/export_page.dart';
 import '../features/generate/generate_page.dart';
 import '../features/generate/size_page.dart';
+import '../features/import/background_page.dart';
 import '../features/import/import_page.dart';
 import '../features/inventory/inventory_page.dart';
 import '../features/project/project_page.dart';
@@ -26,6 +27,7 @@ GoRouter buildRouter() {
     initialLocation: '/projects',
     routes: [
       GoRoute(path: '/create/import', builder: (_, __) => const ImportPage()),
+      GoRoute(path: '/create/background', builder: (_, __) => const BackgroundPage()),
       GoRoute(path: '/create/size', builder: (_, s) => SizePage(from: s.uri.queryParameters['from'])),
       GoRoute(path: '/create/generate', builder: (_, s) => GeneratePage(from: s.uri.queryParameters['from'])),
       StatefulShellRoute.indexedStack(

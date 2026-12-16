@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -12,9 +13,11 @@ import 'package:pin_dou/app/router.dart';
 import 'package:pin_dou/core/imaging/generation.dart';
 import 'package:pin_dou/data/db/app_database.dart';
 import 'package:pin_dou/core/boards/print_plan.dart';
+import 'package:pin_dou/core/imaging/raster.dart';
 import 'package:pin_dou/features/bead/screen_awake.dart';
 import 'package:pin_dou/features/export/export_sink.dart';
 import 'package:pin_dou/features/import/image_importer.dart';
+import 'package:pin_dou/platform/subject_segmenter.dart';
 
 /// Temp storage root + in-memory database for tests.
 class TestEnv {
@@ -40,6 +43,9 @@ class TestEnv {
   /// Collects what would go to the share sheet or the print dialog.
   final FakeExportSink exports = FakeExportSink();
 
+  /// Stands in for Vision / the bundled model: available, finds no subject until told.
+  final FakeSubjectSegmenter segmenter = FakeSubjectSegmenter();
+
   static AppDatabase _openDb() {
     // Every test gets its own in-memory database; the multi-instance warning does not apply.
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -54,6 +60,7 @@ class TestEnv {
         generatorOverride ?? gridGeneratorProvider.overrideWithValue(DirectGridGenerator()),
         screenAwakeProvider.overrideWithValue(screenAwake),
         exportSinkProvider.overrideWithValue(exports),
+        subjectSegmenterProvider.overrideWithValue(segmenter),
         if (importer != null) imageImporterProvider.overrideWithValue(importer!),
       ];
 
@@ -110,4 +117,23 @@ extension ChineseBack on WidgetTester {
   /// Taps the app bar's back button. [WidgetTester.pageBack] looks for the
   /// English 'Back' tooltip, and the app is localized to Chinese.
   Future<void> tapBack() => tap(find.byTooltip('返回'));
+}
+
+class FakeSubjectSegmenter implements SubjectSegmenter {
+  bool isAvailable = true;
+
+  /// The answer for an image; null (no subject) when unset.
+  Uint8List? Function(RgbaImage img)? mask;
+
+  /// Thrown by [foregroundMask] when set, as a failing model would.
+  Object? error;
+
+  @override
+  Future<bool> available() async => isAvailable;
+
+  @override
+  Future<Uint8List?> foregroundMask(RgbaImage img) async {
+    if (error != null) throw error!;
+    return mask?.call(img);
+  }
 }
