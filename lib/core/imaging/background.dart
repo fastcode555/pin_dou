@@ -11,19 +11,20 @@ import 'raster.dart';
 Uint8List fullMask(int width, int height) => Uint8List(width * height)..fillRange(0, width * height, 255);
 
 /// Main color of the opaque border pixels as 0xFFRRGGBB: the most common 4-bit-per-channel
-/// bucket, then the most common exact color inside it. Null when the border has no opaque
-/// pixel (a sticker with a transparent frame).
+/// bucket, then the most common exact color inside it. Null when fewer than half of the border
+/// pixels are opaque: on a sticker with a transparent frame the few opaque ones are the subject
+/// touching the edge, not a background.
 int? guessBackground(RgbaImage img) {
   final px = img.pixels;
   final border = _borderIndices(img.width, img.height);
   final buckets = Uint32List(4096);
-  var any = false;
+  var opaque = 0;
   for (final i in border) {
     if (px[i * 4 + 3] < 128) continue;
-    any = true;
+    opaque++;
     buckets[_bucket(px, i)]++;
   }
-  if (!any) return null;
+  if (opaque == 0 || opaque * 2 < border.length) return null;
   var best = 0;
   for (var b = 1; b < buckets.length; b++) {
     if (buckets[b] > buckets[best]) best = b;

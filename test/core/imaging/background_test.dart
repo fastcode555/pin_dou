@@ -88,6 +88,22 @@ void main() {
     expect(at(mask, 10, 10), 255);
   });
 
+  test('a sticker whose subject touches the edge keeps it', () {
+    // Transparent, with a white body outlined in black running from the left edge to the right edge:
+    // the only opaque border pixels belong to the subject.
+    const black = 0xFF000000;
+    final img = image(20, 20, (x, y) {
+      if (y < 6 || y >= 14) return 0x00000000;
+      return y == 6 || y == 13 ? black : white;
+    });
+    expect(guessBackground(img), isNull);
+    final mask = removeSolidBackground(img, fullMask(20, 20), tolerance: 20);
+    expect(at(mask, 10, 0), 0);
+    expect(at(mask, 10, 10), 255, reason: 'the white body');
+    expect(at(mask, 0, 10), 255, reason: 'the body where it meets the edge');
+    expect(at(mask, 10, 6), 255, reason: 'the outline');
+  });
+
   test('transparent pixels carry the fill between background areas', () {
     // White border, a transparent ring, white again inside it, the red square in the middle.
     final img = image(20, 20, (x, y) {
