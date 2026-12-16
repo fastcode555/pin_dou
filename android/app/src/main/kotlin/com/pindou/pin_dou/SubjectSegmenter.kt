@@ -7,6 +7,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.TensorFlowLite
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
@@ -77,6 +78,27 @@ object U2Net {
     }
 }
 
+/** A loaded U²-Net-P: one 320×320 input in, the fused mask's raw output back. */
+interface MaskModel : AutoCloseable {
+    fun run(input: FloatArray): FloatArray
+}
+
+/**
+ * One mask per request, from a model [load]ed for it and closed straight after: loaded, U²-Net-P holds
+ * about 300 MB of native memory, which a page left open (or never asked for a mask) should not keep.
+ */
+class Segmentation(private val load: () -> MaskModel) {
+    fun mask(rgba: ByteArray, width: Int, height: Int): ByteArray {
+        val input = U2Net.preprocess(rgba, width, height)
+        val model = load()
+        try {
+            return U2Net.toMask(model.run(input))
+        } finally {
+            model.close()
+        }
+    }
+}
+
 /**
  * Platform side of the `pindou/segmenter` channel on Android: U²-Net-P (bundled in assets)
  * on LiteRT, run on one worker thread. Replies come back on the main thread.
@@ -84,19 +106,12 @@ object U2Net {
 class SubjectSegmenter(private val context: Context) : MethodChannel.MethodCallHandler {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    private var interpreter: Interpreter? = null
+    private val segmentation = Segmentation { LiteRtModel.load(context) }
 
     fun register(messenger: BinaryMessenger) = MethodChannel(messenger, CHANNEL).setMethodCallHandler(this)
 
-    /** Frees the model and the worker once the engine goes away. */
-    fun close() {
-        if (worker.isShutdown) return
-        worker.execute {
-            interpreter?.close()
-            interpreter = null
-        }
-        worker.shutdown()
-    }
+    /** Stops the worker once the engine goes away; a request already running closes its own model. */
+    fun close() = worker.shutdown()
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (worker.isShutdown) {
@@ -104,8 +119,12 @@ class SubjectSegmenter(private val context: Context) : MethodChannel.MethodCallH
             return
         }
         when (call.method) {
+            // Cheap on purpose (no interpreter): every visit to the background page asks.
             "available" -> worker.execute {
-                val ok = runCatching { model() }.isSuccess
+                val ok = runCatching {
+                    TensorFlowLite.init()
+                    context.assets.open(MODEL).close()
+                }.isSuccess
                 main.post { result.success(ok) }
             }
             "mask" -> {
@@ -118,7 +137,7 @@ class SubjectSegmenter(private val context: Context) : MethodChannel.MethodCallH
                 }
                 worker.execute {
                     try {
-                        val mask = segment(rgba, width, height)
+                        val mask = segmentation.mask(rgba, width, height)
                         main.post { result.success(mapOf("width" to U2Net.SIZE, "height" to U2Net.SIZE, "mask" to mask)) }
                     } catch (e: Throwable) {
                         main.post { result.error("segment_failed", e.message, null) }
@@ -129,35 +148,40 @@ class SubjectSegmenter(private val context: Context) : MethodChannel.MethodCallH
         }
     }
 
-    /** Loaded on first use; the model is read into a direct buffer, so it may be stored compressed. */
-    private fun model(): Interpreter = interpreter ?: run {
-        val bytes = context.assets.open(MODEL).use { it.readBytes() }
-        val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
-        buffer.put(bytes).rewind()
-        Interpreter(buffer, Interpreter.Options().setNumThreads(4)).also { interpreter = it }
-    }
-
-    private fun segment(rgba: ByteArray, width: Int, height: Int): ByteArray {
-        val model = model()
-        val input = ByteBuffer.allocateDirect(U2Net.SIZE * U2Net.SIZE * 3 * 4).order(ByteOrder.nativeOrder())
-        input.asFloatBuffer().put(U2Net.preprocess(rgba, width, height))
-        val output = ByteBuffer.allocateDirect(U2Net.SIZE * U2Net.SIZE * 4).order(ByteOrder.nativeOrder())
-        val outputs = model.getSignatureOutputs(SIGNATURE)
-        val outputName = if (FUSED in outputs) FUSED else outputs.first()
-        val inputName = model.getSignatureInputs(SIGNATURE).first()
-        model.runSignature(mapOf(inputName to input), mapOf(outputName to output), SIGNATURE)
-        output.rewind()
-        val values = FloatArray(U2Net.SIZE * U2Net.SIZE)
-        output.asFloatBuffer().get(values)
-        return U2Net.toMask(values)
-    }
-
     companion object {
         const val CHANNEL = "pindou/segmenter"
-        private const val MODEL = "u2netp.tflite"
+        const val MODEL = "u2netp.tflite"
+    }
+}
+
+/** U²-Net-P on a LiteRT interpreter. */
+private class LiteRtModel(private val interpreter: Interpreter) : MaskModel {
+    override fun run(input: FloatArray): FloatArray {
+        val inputBuffer = ByteBuffer.allocateDirect(input.size * 4).order(ByteOrder.nativeOrder())
+        inputBuffer.asFloatBuffer().put(input)
+        val output = ByteBuffer.allocateDirect(U2Net.SIZE * U2Net.SIZE * 4).order(ByteOrder.nativeOrder())
+        val outputs = interpreter.getSignatureOutputs(SIGNATURE)
+        val outputName = if (FUSED in outputs) FUSED else outputs.first()
+        val inputName = interpreter.getSignatureInputs(SIGNATURE).first()
+        interpreter.runSignature(mapOf(inputName to inputBuffer), mapOf(outputName to output), SIGNATURE)
+        output.rewind()
+        return FloatArray(U2Net.SIZE * U2Net.SIZE).also { output.asFloatBuffer().get(it) }
+    }
+
+    override fun close() = interpreter.close()
+
+    companion object {
         private const val SIGNATURE = "serving_default"
 
         /** The fused mask among the model's seven outputs. */
         private const val FUSED = "1959"
+
+        /** The model is read into a direct buffer, so it may be stored compressed. */
+        fun load(context: Context): LiteRtModel {
+            val bytes = context.assets.open(SubjectSegmenter.MODEL).use { it.readBytes() }
+            val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
+            buffer.put(bytes).rewind()
+            return LiteRtModel(Interpreter(buffer, Interpreter.Options().setNumThreads(4)))
+        }
     }
 }
