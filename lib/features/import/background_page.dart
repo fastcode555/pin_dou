@@ -65,6 +65,9 @@ class _BackgroundPageState extends ConsumerState<BackgroundPage> {
   int? _pointer;
   Offset? _downAt;
 
+  /// Fingers on the canvas. A second one makes the gesture a pinch: the stroke or tap of the first is dropped.
+  final _fingers = <int>{};
+
   /// Keeps the page drawn while it pops after the draft was cleared.
   Draft? _lastDraft;
   bool _leaving = false;
@@ -182,42 +185,57 @@ class _BackgroundPageState extends ConsumerState<BackgroundPage> {
         label: label.text.mk,
       );
 
-  /// The picture fitted in the free space on a checkerboard; zoom and pan in 移动 mode,
-  /// one finger draws or taps with the other tools.
+  /// The picture fitted in the free space on a checkerboard. Two fingers zoom with every tool;
+  /// one finger pans in 移动 mode and draws or taps with the others.
   Widget _canvas(RgbaImage img) => LayoutBuilder(builder: (context, box) {
         final fit = math.min(box.maxWidth / img.width, box.maxHeight / img.height);
-        final move = _tool == _Tool.move && !_busy;
-        return InteractiveViewer(
-          key: const Key('bg-canvas'),
-          transformationController: _view,
-          maxScale: 8,
-          panEnabled: move,
-          scaleEnabled: move,
-          child: container.center.child(Listener(
-            onPointerDown: (e) => _down(e, fit),
-            onPointerMove: (e) => _move(e, fit),
-            onPointerUp: (e) => _up(e, fit),
-            onPointerCancel: _cancel,
-            child: CustomPaint(
-              key: const Key('bg-image'),
-              size: Size(img.width * fit, img.height * fit),
-              painter: _CanvasPainter(
-                preview: _preview,
-                source: _source,
-                imageWidth: img.width,
-                strokes: [..._committed, if (_live != null) _live!],
-                repaint: _strokeTick,
+        // Counts fingers anywhere on the canvas, also off the picture, where the drawing listener does not hear them.
+        return Listener(
+          onPointerDown: _fingerDown,
+          onPointerUp: (e) => _fingers.remove(e.pointer),
+          onPointerCancel: (e) => _fingers.remove(e.pointer),
+          child: InteractiveViewer(
+            key: const Key('bg-canvas'),
+            transformationController: _view,
+            maxScale: 8,
+            panEnabled: _tool == _Tool.move && !_busy,
+            scaleEnabled: !_busy,
+            child: container.center.child(Listener(
+              onPointerDown: (e) => _down(e, fit),
+              onPointerMove: (e) => _move(e, fit),
+              onPointerUp: (e) => _up(e, fit),
+              onPointerCancel: _cancel,
+              child: CustomPaint(
+                key: const Key('bg-image'),
+                size: Size(img.width * fit, img.height * fit),
+                painter: _CanvasPainter(
+                  preview: _preview,
+                  source: _source,
+                  imageWidth: img.width,
+                  strokes: [..._committed, if (_live != null) _live!],
+                  repaint: _strokeTick,
+                ),
               ),
-            ),
-          )),
+            )),
+          ),
         );
       });
 
   /// Brush radius in image pixels: the slider is in screen pixels at the current zoom.
   double _radius(double fit) => _brush / 2 / (fit * _view.value.getMaxScaleOnAxis());
 
+  /// Runs after the drawing listener for the same event, so [_down] never sees its own finger in [_fingers].
+  void _fingerDown(PointerDownEvent e) {
+    _fingers.add(e.pointer);
+    if (_fingers.length < 2 || _pointer == null) return;
+    setState(() {
+      _pointer = null;
+      _live = null;
+    });
+  }
+
   void _down(PointerDownEvent e, double fit) {
-    if (_busy || _tool == _Tool.move || _pointer != null) return;
+    if (_busy || _tool == _Tool.move || _fingers.isNotEmpty) return;
     _pointer = e.pointer;
     _downAt = e.localPosition;
     if (_tool == _Tool.wand) return;

@@ -156,6 +156,57 @@ void main() {
     await tearDownApp(t);
   });
 
+  /// Two fingers on the picture spreading apart: the second moves right, the first moves left by [firstStep]
+  /// per step (0: it stays put, a one-sided pinch), after moving [lead] on its own before the second lands.
+  Future<void> pinchOut(WidgetTester t, {double lead = 0, double firstStep = 20}) async {
+    final c = t.getRect(find.byKey(const Key('bg-image'))).center;
+    final a = await t.startGesture(c - const Offset(40, 0));
+    if (lead > 0) await a.moveBy(Offset(-lead, 0));
+    await t.pump();
+    final b = await t.startGesture(c + const Offset(40, 0));
+    await t.pump();
+    for (var i = 0; i < 6; i++) {
+      if (firstStep > 0) await a.moveBy(Offset(-firstStep, 0));
+      await b.moveBy(const Offset(30, 0));
+      await t.pump();
+    }
+    await a.up();
+    await b.up();
+    await waitIdle(t);
+  }
+
+  double zoom(WidgetTester t) => t
+      .widget<InteractiveViewer>(find.byKey(const Key('bg-canvas')))
+      .transformationController!
+      .value
+      .getMaxScaleOnAxis();
+
+  bool canUndo(WidgetTester t) => t.widget<ButtonStyleButton>(find.byKey(const Key('bg-undo'))).onPressed != null;
+
+  bool allKept(RgbaImage s) => [for (var i = 3; i < s.pixels.length; i += 4) s.pixels[i]].every((a) => a == 255);
+
+  testWidgets('pinching while erasing zooms and erases nothing', (t) async {
+    await openBackground(t, redSquare());
+    await press(t, 'tool-erase');
+    await pinchOut(t, lead: 10);
+    expect(zoom(t), greaterThan(1.5));
+    expect(canUndo(t), isFalse);
+    await next(t);
+    expect(allKept(draft(t)!.source), isTrue);
+    await tearDownApp(t);
+  });
+
+  testWidgets('pinching with the wand zooms and removes nothing', (t) async {
+    await openBackground(t, redSquare());
+    await press(t, 'tool-wand');
+    await pinchOut(t, firstStep: 0);
+    expect(zoom(t), greaterThan(1.5));
+    expect(canUndo(t), isFalse);
+    await next(t);
+    expect(allKept(draft(t)!.source), isTrue);
+    await tearDownApp(t);
+  });
+
   testWidgets('the restore brush brings back what was removed', (t) async {
     await openBackground(t, redSquare());
     await press(t, 'bg-solid');
