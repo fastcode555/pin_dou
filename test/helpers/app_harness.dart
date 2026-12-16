@@ -11,7 +11,9 @@ import 'package:pin_dou/app/providers.dart';
 import 'package:pin_dou/app/router.dart';
 import 'package:pin_dou/core/imaging/generation.dart';
 import 'package:pin_dou/data/db/app_database.dart';
+import 'package:pin_dou/core/boards/print_plan.dart';
 import 'package:pin_dou/features/bead/screen_awake.dart';
+import 'package:pin_dou/features/export/export_sink.dart';
 import 'package:pin_dou/features/import/image_importer.dart';
 
 /// Temp storage root + in-memory database for tests.
@@ -35,6 +37,9 @@ class TestEnv {
   /// Stands in for the wake lock, which has no platform side in tests.
   final FakeScreenAwake screenAwake = FakeScreenAwake();
 
+  /// Collects what would go to the share sheet or the print dialog.
+  final FakeExportSink exports = FakeExportSink();
+
   static AppDatabase _openDb() {
     // Every test gets its own in-memory database; the multi-instance warning does not apply.
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -48,6 +53,7 @@ class TestEnv {
         appDatabaseProvider.overrideWithValue(db),
         generatorOverride ?? gridGeneratorProvider.overrideWithValue(DirectGridGenerator()),
         screenAwakeProvider.overrideWithValue(screenAwake),
+        exportSinkProvider.overrideWithValue(exports),
         if (importer != null) imageImporterProvider.overrideWithValue(importer!),
       ];
 
@@ -69,6 +75,21 @@ class FakeScreenAwake implements ScreenAwake {
 
   @override
   Future<void> disable() async => awake = false;
+}
+
+class FakeExportSink implements ExportSink {
+  final shared = <List<ExportFile>>[];
+  final texts = <String>[];
+  final printed = <({ExportFile pdf, Paper paper})>[];
+
+  @override
+  Future<void> share(List<ExportFile> files) async => shared.add(files);
+
+  @override
+  Future<void> shareText(String text) async => texts.add(text);
+
+  @override
+  Future<void> printPdf(ExportFile pdf, {required Paper paper}) async => printed.add((pdf: pdf, paper: paper));
 }
 
 extension ChineseBack on WidgetTester {
