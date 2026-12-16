@@ -30,17 +30,17 @@ class BeadModePage extends ConsumerStatefulWidget {
 }
 
 class _BeadModePageState extends ConsumerState<BeadModePage> {
-  late final ScreenAwake _awake = ref.read(screenAwakeProvider);
+  late final KeepAwake _awake = ref.read(keepAwakeProvider);
 
   @override
   void initState() {
     super.initState();
-    _awake.enable();
+    _awake.hold();
   }
 
   @override
   void dispose() {
-    _awake.disable();
+    _awake.release();
     super.dispose();
   }
 

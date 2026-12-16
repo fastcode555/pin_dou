@@ -27,3 +27,24 @@ class WakelockScreenAwake implements ScreenAwake {
 }
 
 final screenAwakeProvider = Provider<ScreenAwake>((_) => WakelockScreenAwake());
+
+/// Counts the pages that want the screen on. The wake lock is one switch for
+/// the whole app, and a bead page that is still closing can overlap the next
+/// one opening: the first to leave must not turn it off under the other.
+class KeepAwake {
+  final ScreenAwake _screen;
+  int _holders = 0;
+
+  KeepAwake(this._screen);
+
+  void hold() {
+    if (_holders++ == 0) _screen.enable();
+  }
+
+  void release() {
+    if (_holders == 0) return;
+    if (--_holders == 0) _screen.disable();
+  }
+}
+
+final keepAwakeProvider = Provider<KeepAwake>((ref) => KeepAwake(ref.watch(screenAwakeProvider)));

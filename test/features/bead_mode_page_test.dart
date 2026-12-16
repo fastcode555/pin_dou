@@ -208,6 +208,20 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('opening a board while the last one is still closing keeps the screen awake', (t) async {
+    final id = await seed(t);
+    await openBoard(t, id);
+    await t.tapBack();
+    // The closing page is still mounted while its pop animation runs.
+    await t.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('page-bead')), findsOneWidget);
+    GoRouter.of(t.element(find.byType(Scaffold).first)).push('/projects/$id/board/A2');
+    await settleUntil(t, () => shown(find.text('A2 · 空板')));
+    expect(find.byKey(const Key('page-bead')), findsOneWidget);
+    expect(env.screenAwake.awake, isTrue);
+    await tearDownApp(t);
+  });
+
   testWidgets('an unknown board opens the first one', (t) async {
     final id = await seed(t);
     await openBoard(t, id, 'Z9');
