@@ -1,6 +1,8 @@
 import 'package:pin_dou/core/imaging/compose.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/images.dart';
+
 void main() {
   test('cover centers and crops the long axis', () {
     final r = composeRect(200, 100, const Composition(), 52, 52); // 2:1 image covering a square
@@ -41,7 +43,12 @@ void main() {
   });
 
   test('estimateBeadCount: cover fills all, contain counts covered cells', () {
-    expect(estimateBeadCount(200, 100, const Composition(), 52, 52), 52 * 52);
-    expect(estimateBeadCount(200, 100, const Composition(fit: FitMode.contain), 52, 52), 52 * 26);
+    final img = solidImage(200, 100, 0xFF336699);
+    expect(estimateBeadCount(img, const Composition(), 52, 52), 52 * 52);
+    expect(estimateBeadCount(img, const Composition(fit: FitMode.contain), 52, 52), 52 * 26);
+  });
+
+  test('estimateBeadCount leaves out cells on transparent pixels', () {
+    expect(estimateBeadCount(leftClearImage(100, 100, 0xFF336699), const Composition(), 10, 10), 50);
   });
 }

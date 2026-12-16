@@ -137,7 +137,7 @@ class _SizePageState extends ConsumerState<SizePage> {
     final gw = layout.gridWidth, gh = layout.gridHeight;
     final wCm = finishedSizeCm(gw, pitchMm: s.pitchMm, shrinkPct: s.shrinkPct);
     final hCm = finishedSizeCm(gh, pitchMm: s.pitchMm, shrinkPct: s.shrinkPct);
-    final beads = estimateBeadCount(d.source.width, d.source.height, d.composition, gw, gh);
+    final beads = estimateBeadCount(d.source, d.composition, gw, gh);
 
     return PopScope(
       // Going back to the import step leaves the flow: ask before dropping work. Background

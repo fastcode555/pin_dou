@@ -119,10 +119,18 @@ void main() {
     expect(find.text('居中'), findsOneWidget);
     expect(find.text('左上'), findsOneWidget);
     expect(draft(t).composition.fit, FitMode.contain);
-    final n = estimateBeadCount(400, 300, const Composition(fit: FitMode.contain), 52, 52);
+    final n = estimateBeadCount(solidImage(400, 300, 0xFF336699), const Composition(fit: FitMode.contain), 52, 52);
     expect(find.text('预计 ~${formatThousands(n)} 颗'), findsOneWidget);
     await tap(t, find.text('左上'));
     expect(draft(t).composition.align, GridAlign.topLeft);
+    await tearDownApp(t);
+  });
+
+  testWidgets('the estimate leaves out the removed background', (t) async {
+    // Left half transparent: on the default 52 × 52 grid only the 26 right-hand columns hold beads.
+    await openSize(t, leftClearImage(400, 400, 0xFF336699));
+    expect(find.text('52 × 52 格'), findsOneWidget);
+    expect(find.text('预计 ~${formatThousands(26 * 52)} 颗'), findsOneWidget);
     await tearDownApp(t);
   });
 

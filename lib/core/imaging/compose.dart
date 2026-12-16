@@ -101,20 +101,29 @@ Composition panComposition(Composition c,
 Composition zoomComposition(Composition c, double factor) =>
     c.copyWith(zoom: (c.zoom * factor).clamp(1.0, 8.0));
 
-/// Cells whose centre falls on the image: the expected bead count before
-/// transparency is taken into account.
-int estimateBeadCount(int srcW, int srcH, Composition c, int outW, int outH) {
-  final r = composeRect(srcW, srcH, c, outW, outH);
-  int covered(double start, double size, int out) {
-    var n = 0;
-    for (var i = 0; i < out; i++) {
-      final centre = i + 0.5;
-      if (centre >= start && centre < start + size) n++;
+/// Expected bead count before cleanup and outline: cells whose centre falls on the image, on a pixel that is
+/// at least half opaque. The centre stands in for the generator's "at least half of the cell opaque" rule,
+/// so removed backgrounds are left out and the cost is one read per cell.
+int estimateBeadCount(RgbaImage src, Composition c, int outW, int outH) {
+  if (src.width == 0 || src.height == 0) return 0;
+  final r = composeRect(src.width, src.height, c, outW, outH);
+  // The source column (row) under each cell centre, or -1 off the image.
+  List<int> under(double start, double size, int out, int srcSize) => [
+        for (var i = 0; i < out; i++)
+          i + 0.5 >= start && i + 0.5 < start + size
+              ? ((i + 0.5 - start) / size * srcSize).floor().clamp(0, srcSize - 1)
+              : -1,
+      ];
+  final xs = under(r.left, r.width, outW, src.width), ys = under(r.top, r.height, outH, src.height);
+  final px = src.pixels;
+  var n = 0;
+  for (final y in ys) {
+    if (y < 0) continue;
+    for (final x in xs) {
+      if (x >= 0 && px[(y * src.width + x) * 4 + 3] >= 128) n++;
     }
-    return n;
   }
-
-  return covered(r.left, r.width, outW) * covered(r.top, r.height, outH);
+  return n;
 }
 
 /// Places [src] onto an [outW]×[outH] canvas per [c]. Pixels outside the

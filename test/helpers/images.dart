@@ -14,6 +14,17 @@ RgbaImage solidImage(int w, int h, int argb) {
   return RgbaImage(w, h, px);
 }
 
+/// [w]×[h] image whose left half is transparent and right half is [argb], as after background removal.
+RgbaImage leftClearImage(int w, int h, int argb) {
+  final img = solidImage(w, h, argb);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w ~/ 2; x++) {
+      img.pixels[(y * w + x) * 4 + 3] = 0;
+    }
+  }
+  return img;
+}
+
 /// Quadrants: top-left red, top-right green, bottom-left blue, bottom-right white.
 RgbaImage quadImage(int w, int h) {
   final px = Uint8List(w * h * 4);
