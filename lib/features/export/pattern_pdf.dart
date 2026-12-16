@@ -54,11 +54,37 @@ const _cellLine = PdfColor.fromInt(0xFFBBBBBB);
 const _majorLine = PdfColor.fromInt(0xFF333333);
 const _joinLine = PdfColor.fromInt(0xFFD9363E);
 
+/// Marks Chinese keyboards type that neither PDF font has, with look-alikes they do.
+const _lookAlikes = {
+  0x201C: '「', 0x201D: '」', 0x2018: "'", 0x2019: "'", //
+  0x2014: '-', 0x2013: '-', 0x2026: '...', 0x2022: '·',
+};
+
+/// The project name as the PDF fonts can draw it: [_lookAlikes] swapped in and any other
+/// character [drawable] rejects (emoji, symbols) left out, so no page shows empty boxes;
+/// 拼豆图纸 when nothing is left.
+String pdfTitle(String title, bool Function(int rune) drawable) {
+  final b = StringBuffer();
+  for (final c in title.runes) {
+    final swap = _lookAlikes[c];
+    if (swap != null) {
+      b.write(swap);
+    } else if (drawable(c)) {
+      b.writeCharCode(c);
+    }
+  }
+  final t = b.toString().trim();
+  return t.isEmpty ? '拼豆图纸' : t;
+}
+
 /// The print-ready PDF (spec 8.2): one 1:1 page per board or board part with
 /// the 10 cm ruler, then an overview of the whole pattern, then the usage
 /// list. Boards without beads get no page.
 Future<Uint8List> buildPatternPdf(PdfRequest r) async {
   final fonts = _Fonts(pw.Font.helvetica(), pw.Font.helveticaBold(), pw.Font.ttf(ByteData.sublistView(r.cjkFont)));
+  final cjkGlyphs = TtfParser(ByteData.sublistView(r.cjkFont)).charToGlyphIndexMap;
+  bool drawable(int c) => (c >= 0x20 && c < 0x7F) || (c >= 0xA0 && c <= 0xFF) || cjkGlyphs.containsKey(c);
+  final title = pdfTitle(r.title, drawable);
   final doc = pw.Document(
     compress: r.compress,
     title: r.title,
@@ -71,7 +97,7 @@ Future<Uint8List> buildPatternPdf(PdfRequest r) async {
     doc.addPage(pw.Page(
       pageFormat: format,
       margin: pw.EdgeInsets.zero,
-      build: (context) => _sheetPage(context, r, sheet, fonts),
+      build: (context) => _sheetPage(context, r, title, sheet, fonts),
     ));
   }
   doc.addPage(pw.Page(
@@ -106,7 +132,7 @@ pw.Widget _page(PdfRequest r, List<pw.Widget> children) => pw.SizedBox(
 
 // ---------------------------------------------------------------- board pages
 
-pw.Widget _sheetPage(pw.Context context, PdfRequest r, PrintSheet s, _Fonts fonts) {
+pw.Widget _sheetPage(pw.Context context, PdfRequest r, String title, PrintSheet s, _Fonts fonts) {
   final margin = printMarginMm * _mm;
   final cell = s.cellMm * _mm;
   final helvetica = fonts.regular.getFont(context);
@@ -123,7 +149,7 @@ pw.Widget _sheetPage(pw.Context context, PdfRequest r, PrintSheet s, _Fonts font
       child: pw.SizedBox(
         width: (r.paper.widthMm - 2 * printMarginMm) * _mm,
         child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-          pw.Text('${r.title} · ${s.label}${r.mirrored ? ' · 镜像' : ''}', style: _text(10, bold: true)),
+          pw.Text('$title · ${s.label}${r.mirrored ? ' · 镜像' : ''}', style: _text(10, bold: true)),
           pw.Text('请以 100% 实际大小打印（不要缩放或「适合页面」）', style: _text(8, color: _inkSub)),
         ]),
       ),

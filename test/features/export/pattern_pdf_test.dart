@@ -30,7 +30,8 @@ void main() {
     return g;
   }
 
-  Future<String> pdf(BoardLayout l, {Paper paper = Paper.a4, BeadGrid? g, bool mirrored = false}) async {
+  Future<String> pdf(BoardLayout l,
+      {Paper paper = Paper.a4, BeadGrid? g, bool mirrored = false, String title = '测试作品'}) async {
     final bytes = await buildPatternPdf(PdfRequest(
       grid: g ?? grid(l),
       palette: palette,
@@ -39,7 +40,7 @@ void main() {
       pitchMm: defaultPitchMm,
       shrinkPct: defaultShrinkPct,
       mirrored: mirrored,
-      title: '测试作品',
+      title: title,
       cjkFont: Uint8List.fromList(font),
       compress: false,
     ));
@@ -99,6 +100,22 @@ void main() {
     final out = await pdf(BoardLayout(BoardType.pegs52, cols: 2, rows: 1));
     expect(out, contains('[(A2)]TJ'));
     expect(RegExp(r'[1-7] Tr\b').hasMatch(out), isFalse);
+  });
+
+  test('names swap typographic marks for drawable look-alikes', () {
+    bool drawable(int r) => r <= 0xFF || '「」皮卡丘第二版'.runes.contains(r);
+    expect(pdfTitle('“皮卡丘”——第二版🐱★…‘a’•', drawable), "「皮卡丘」--第二版...'a'·");
+    expect(pdfTitle('🐱★', drawable), '拼豆图纸');
+  });
+
+  test('a name typed with a Chinese keyboard prints without boxes', () async {
+    final missing = <String>[];
+    await runZoned(() async {
+      await pdf(BoardLayout(BoardType.pegs52, cols: 1, rows: 1), title: '“皮卡丘”——第二版🐱★…‘a’•');
+    }, zoneSpecification: ZoneSpecification(print: (self, parent, zone, line) {
+      if (line.contains('Unable to find a font')) missing.add(line);
+    }));
+    expect(missing, isEmpty);
   });
 
   test('every character has a glyph in Helvetica or the bundled font', () async {
