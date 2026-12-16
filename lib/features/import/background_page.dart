@@ -130,7 +130,7 @@ class _BackgroundPageState extends ConsumerState<BackgroundPage> {
             _toolChip(_Tool.wand, 'tool-wand', '魔棒', Icons.auto_fix_high_outlined),
           ])),
           container.ph16.child(row.children([
-            container.w(64).child((brush ? '画笔 ${_brush.round()}' : '容差 $_tolerance').text.inkSub.f13.mk),
+            container.w64.child((brush ? '画笔 ${_brush.round()}' : '容差 $_tolerance').text.inkSub.f13.mk),
             container.expanded.child(brush
                 ? Slider(
                     key: const Key('bg-brush'),
@@ -171,7 +171,7 @@ class _BackgroundPageState extends ConsumerState<BackgroundPage> {
 
   Widget _toolChip(_Tool tool, String key, String label, IconData icon) => ChoiceChip(
         key: Key(key),
-        avatar: Icon(icon, size: 18),
+        avatar: icon.icon.s18.mk,
         label: label.text.mk,
         selected: _tool == tool,
         showCheckmark: false,
@@ -181,7 +181,7 @@ class _BackgroundPageState extends ConsumerState<BackgroundPage> {
   Widget _action(String key, IconData icon, String label, void Function()? onPressed) => OutlinedButton.icon(
         key: Key(key),
         onPressed: _busy ? null : onPressed,
-        icon: Icon(icon, size: 18),
+        icon: icon.icon.s18.mk,
         label: label.text.mk,
       );
 
