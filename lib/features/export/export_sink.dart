@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -20,9 +21,11 @@ class ExportFile {
 
 /// Where exports leave the app: the system share sheet and print dialog.
 abstract class ExportSink {
-  Future<void> share(List<ExportFile> files);
+  /// [origin] is the global rect of what was tapped: iPad anchors the share sheet there
+  /// and refuses to open it without one.
+  Future<void> share(List<ExportFile> files, {Rect? origin});
 
-  Future<void> shareText(String text);
+  Future<void> shareText(String text, {Rect? origin});
 
   /// Opens the print dialog on [paper], the size [pdf] was laid out for, so
   /// the system does not start on a default paper and scale the pages.
@@ -31,7 +34,7 @@ abstract class ExportSink {
 
 class SystemExportSink implements ExportSink {
   @override
-  Future<void> share(List<ExportFile> files) async {
+  Future<void> share(List<ExportFile> files, {Rect? origin}) async {
     // Only the latest export is kept: the folder is emptied first.
     final dir = Directory('${(await getTemporaryDirectory()).path}/export');
     if (dir.existsSync()) dir.deleteSync(recursive: true);
@@ -42,12 +45,12 @@ class SystemExportSink implements ExportSink {
       await file.writeAsBytes(f.bytes, flush: true);
       shared.add(XFile(file.path, mimeType: f.mimeType, name: f.name));
     }
-    await SharePlus.instance.share(ShareParams(files: shared));
+    await SharePlus.instance.share(ShareParams(files: shared, sharePositionOrigin: origin));
   }
 
   @override
-  Future<void> shareText(String text) async {
-    await SharePlus.instance.share(ShareParams(text: text));
+  Future<void> shareText(String text, {Rect? origin}) async {
+    await SharePlus.instance.share(ShareParams(text: text, sharePositionOrigin: origin));
   }
 
   @override

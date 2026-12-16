@@ -173,6 +173,17 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('shares are anchored on the row that was tapped', (t) async {
+    await openExport(t, await seed(t));
+    await export(t, 'export-png', () => env.exports.shared.isNotEmpty);
+    await export(t, 'export-share-usage', () => env.exports.texts.isNotEmpty);
+    expect(env.exports.origins, [
+      t.getRect(find.byKey(const Key('export-png'))),
+      t.getRect(find.byKey(const Key('export-share-usage'))),
+    ]);
+    await tearDownApp(t);
+  });
+
   testWidgets('an empty pattern cannot be exported', (t) async {
     await openExport(t, await seed(t, grid: BeadGrid(52, 52, 'mard-221')));
     for (final key in ['export-print', 'export-pdf', 'export-png', 'export-board-pngs']) {

@@ -82,14 +82,23 @@ class FakeExportSink implements ExportSink {
   final texts = <String>[];
   final printed = <({ExportFile pdf, Paper paper})>[];
 
+  /// The anchor passed with each share or text share, in call order.
+  final origins = <Rect?>[];
+
   /// Thrown by every call when set, as a failing share sheet or printer would.
   Object? error;
 
   @override
-  Future<void> share(List<ExportFile> files) async => shared.add(_check(files));
+  Future<void> share(List<ExportFile> files, {Rect? origin}) async {
+    shared.add(_check(files));
+    origins.add(origin);
+  }
 
   @override
-  Future<void> shareText(String text) async => texts.add(_check(text));
+  Future<void> shareText(String text, {Rect? origin}) async {
+    texts.add(_check(text));
+    origins.add(origin);
+  }
 
   @override
   Future<void> printPdf(ExportFile pdf, {required Paper paper}) async => printed.add((pdf: _check(pdf), paper: paper));

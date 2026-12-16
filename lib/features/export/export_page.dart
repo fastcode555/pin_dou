@@ -95,25 +95,34 @@ class _ExportState extends ConsumerState<_Export> {
         container.ph16.pt12.pb8
             .child('钉距 ${s.pitchMm.toStringAsFixed(2)} mm · $sheets 页图纸 + 缩略图和用量清单'.text.inkSub.f14.mk),
         if (nothing) container.ph16.pb8.child('图纸是空的，没有可导出的内容'.text.danger.f14.mk),
-        SizedBox(height: 4, child: _busy ? const LinearProgressIndicator() : null),
-        _action('export-print', Icons.print_outlined, '打印', canExport, _print),
+        _busy ? container.h4.child(const LinearProgressIndicator()) : container.h4.mk,
+        _action('export-print', Icons.print_outlined, '打印', canExport, (_) => _print()),
         _action('export-pdf', Icons.picture_as_pdf_outlined, '分享 PDF', canExport, _sharePdf),
         _action('export-png', Icons.image_outlined, '分享整张图 PNG', canExport, _shareWholePng),
         _action('export-board-pngs', Icons.grid_view, '分享每块板 PNG', canExport, _shareBoardPngs),
         const Divider(),
-        _action('export-copy-usage', Icons.copy_outlined, '复制用量清单', !_busy, _copyUsage),
+        _action('export-copy-usage', Icons.copy_outlined, '复制用量清单', !_busy, (_) => _copyUsage()),
         _action('export-share-usage', Icons.share_outlined, '分享用量清单', !_busy, _shareUsage),
       ]),
     );
   }
 
-  Widget _action(String key, IconData icon, String title, bool enabled, Future<void> Function() job) => ListTile(
-        key: Key(key),
-        leading: Icon(icon),
-        title: title.text.mk,
-        enabled: enabled,
-        onTap: () => _run(job),
+  /// A row whose [job] gets the row's global rect, for the share sheet to point at.
+  Widget _action(String key, IconData icon, String title, bool enabled, Future<void> Function(Rect? origin) job) =>
+      Builder(
+        builder: (row) => ListTile(
+          key: Key(key),
+          leading: Icon(icon),
+          title: title.text.mk,
+          enabled: enabled,
+          onTap: () => _run(() => job(_rectOf(row))),
+        ),
       );
+
+  static Rect? _rectOf(BuildContext context) {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
+  }
 
   Future<void> _run(Future<void> Function() job) async {
     if (_busy) return;
@@ -156,12 +165,12 @@ class _ExportState extends ConsumerState<_Export> {
     if (mounted) await _sink.printPdf(pdf, paper: paper);
   }
 
-  Future<void> _sharePdf() async {
+  Future<void> _sharePdf(Rect? origin) async {
     final pdf = await _pdf(_paper ?? _settings.paper);
-    if (mounted) await _sink.share([pdf]);
+    if (mounted) await _sink.share([pdf], origin: origin);
   }
 
-  Future<void> _shareWholePng() async {
+  Future<void> _shareWholePng(Rect? origin) async {
     final g = _grid;
     final png = await renderPatternPng(
       grid: g,
@@ -172,10 +181,11 @@ class _ExportState extends ConsumerState<_Export> {
       boardEvery: _info.board.pegs,
       title: _pngTitle('全图'),
     );
-    if (mounted) await _sink.share([ExportFile(exportFileName(_info.name, '全图', 'png'), 'image/png', png)]);
+    final file = ExportFile(exportFileName(_info.name, '全图', 'png'), 'image/png', png);
+    if (mounted) await _sink.share([file], origin: origin);
   }
 
-  Future<void> _shareBoardPngs() async {
+  Future<void> _shareBoardPngs(Rect? origin) async {
     final layout = _info.layout;
     final files = <ExportFile>[];
     for (final board in layout.boardIds) {
@@ -191,7 +201,7 @@ class _ExportState extends ConsumerState<_Export> {
       if (!mounted) return;
       files.add(ExportFile(exportFileName(_info.name, board, 'png'), 'image/png', png));
     }
-    await _sink.share(files);
+    await _sink.share(files, origin: origin);
   }
 
   String _pngTitle(String part) => '${_info.name} · $part${_mirrored ? ' · 镜像' : ''}';
@@ -211,5 +221,5 @@ class _ExportState extends ConsumerState<_Export> {
     if (mounted) _say('已复制用量清单');
   }
 
-  Future<void> _shareUsage() => _sink.shareText(_usageText());
+  Future<void> _shareUsage(Rect? origin) => _sink.shareText(_usageText(), origin: origin);
 }
