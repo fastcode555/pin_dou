@@ -59,8 +59,10 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  integration_test:
-    sdk: flutter
+  # Deliberately no `integration_test`: Flutter 3.27 links dev-dependency plugins into release builds too, and
+  # its androidx.test -> kxml2 chain ships a private copy of org.xmlpull, which lets R8 compile AppCompat's menu
+  # inflater into a throw (the release crop screen crashed on open). integration_test/ uses flutter_test's
+  # live binding instead.
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

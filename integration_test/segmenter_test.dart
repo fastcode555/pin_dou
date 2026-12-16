@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
 import 'package:pin_dou/core/imaging/raster.dart';
 import 'package:pin_dou/platform/subject_segmenter.dart';
 
@@ -31,8 +30,12 @@ RgbaImage scene() {
 (int, int, int) _disc(double highlight) =>
     ((200 + 55 * highlight).round(), (30 + 150 * highlight).round(), (40 + 150 * highlight).round());
 
+/// Runs on a real device as the app's entry point and prints the result to the device log, e.g.
+/// `flutter run -t integration_test/segmenter_test.dart` or, on Android,
+/// `./gradlew assembleDebug -Ptarget=integration_test/segmenter_test.dart` + `adb install` (log tag `flutter`).
+/// It uses flutter_test's live binding: see the note on `integration_test` in pubspec.yaml.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  LiveTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('the device finds the subject in the middle', (t) async {
     final segmenter = ChannelSubjectSegmenter();
