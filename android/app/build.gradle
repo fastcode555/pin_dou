@@ -42,3 +42,9 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Subject segmentation (F2): runs the bundled U²-Net-P model; no Google Play services.
+    implementation 'com.google.ai.edge.litert:litert:1.4.2'
+    testImplementation 'junit:junit:4.13.2'
+}
