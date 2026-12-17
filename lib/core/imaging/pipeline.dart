@@ -119,7 +119,7 @@ class Pipeline {
     var grid = quantize(cells, input.palette,
         colorCount: params.colorCount, allowed: allowed, dither: params.dither);
     // Dithering scatters single beads on purpose; cleaning them would undo it.
-    if (!params.dither) grid = removeOrphans(grid, params.orphanThreshold);
+    if (!params.dither) grid = removeOrphans(grid, params.orphanThreshold, palette: input.palette);
     if (params.outline) {
       grid = addOutline(grid, input.palette, colorIndex: params.outlineColorIndex);
     }

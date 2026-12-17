@@ -1,6 +1,12 @@
 import 'dart:typed_data';
 
+import '../color/lab.dart';
+import '../color/palette.dart';
 import '../grid/bead_grid.dart';
+
+/// A small component this far (ΔE76) from every neighbouring color is a
+/// feature (a catchlight, a pupil), not noise.
+const double keepContrastDeltaE = 50;
 
 List<int> _neighbors(int i, int w, int h) {
   final x = i % w, y = i ~/ w;
@@ -20,7 +26,10 @@ List<int> _neighbors(int i, int w, int h) {
 /// Components are processed in row-major order of their first cell and
 /// written back immediately, so later components see earlier merges
 /// (a checkerboard collapses instead of swapping colors). Deterministic.
-BeadGrid removeOrphans(BeadGrid g, int threshold) {
+///
+/// With [palette], a component at least [keepContrastDeltaE] from every
+/// neighbouring color stays: it is a detail such as a catchlight.
+BeadGrid removeOrphans(BeadGrid g, int threshold, {Palette? palette}) {
   final out = g.copy();
   if (threshold <= 1) return out;
   final w = g.width, h = g.height;
@@ -62,6 +71,11 @@ BeadGrid removeOrphans(BeadGrid g, int threshold) {
       }
     }
     if (votes.isEmpty) continue;
+    if (palette != null) {
+      final own = palette.colors[color - 1].lab;
+      const keep = keepContrastDeltaE * keepContrastDeltaE;
+      if (votes.keys.every((v) => deltaE76Sq(own, palette.colors[v - 1].lab) >= keep)) continue;
+    }
     var best = 0, bestCount = -1;
     for (final e in votes.entries) {
       if (e.value > bestCount || (e.value == bestCount && e.key < best)) {

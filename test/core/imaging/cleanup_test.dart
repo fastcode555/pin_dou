@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pin_dou/core/color/palette.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/core/imaging/cleanup.dart';
 
@@ -9,6 +10,8 @@ BeadGrid grid(int w, int h, List<int> cells) {
 }
 
 void main() {
+  contrastTests();
+
   test('single orphan merges into surrounding color', () {
     final g = grid(3, 3, [2, 2, 2, 2, 1, 2, 2, 2, 2]);
     expect(removeOrphans(g, 2).cells, List.filled(9, 2));
@@ -67,5 +70,32 @@ void main() {
         expect(same, isTrue, reason: 'orphan left at ($x,$y)');
       }
     }
+  });
+}
+
+void contrastTests() {
+  final palette = Palette('c', 'C', 2.6, [
+    PaletteColor('W', 'white', 0xFFFFFFFF),
+    PaletteColor('K', 'black', 0xFF101010),
+    PaletteColor('D', 'dark brown', 0xFF3A2A20),
+    PaletteColor('Y', 'yellow', 0xFFF0C020),
+  ]);
+
+  test('a highlight that stands out from every neighbour stays', () {
+    // A white catchlight in a black pupil.
+    final g = grid(3, 3, [2, 2, 2, 2, 1, 2, 2, 2, 2]);
+    expect(removeOrphans(g, 2, palette: palette).at(1, 1), 1);
+  });
+
+  test('a speck close to its field still merges', () {
+    // Dark brown in black: noise, not a feature.
+    final g = grid(3, 3, [2, 2, 2, 2, 3, 2, 2, 2, 2]);
+    expect(removeOrphans(g, 2, palette: palette).cells, List.filled(9, 2));
+  });
+
+  test('a speck close to any one neighbour merges into the field', () {
+    // Dark brown between black (close) and yellow (far).
+    final g = grid(5, 1, [2, 2, 3, 4, 4]);
+    expect(removeOrphans(g, 2, palette: palette).at(2, 0), 2);
   });
 }
