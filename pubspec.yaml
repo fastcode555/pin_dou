@@ -55,6 +55,8 @@ dependencies:
   printing: 5.14.3
   # share_plus 12 is built with Kotlin 2.2; 11.1 uses 1.7.22.
   share_plus: 11.1.0
+  # JPG export; already in the lock file through pdf.
+  image: 4.5.4
 
 dev_dependencies:
   flutter_test:

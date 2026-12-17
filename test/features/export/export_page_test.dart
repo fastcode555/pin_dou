@@ -127,6 +127,24 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('the whole pattern is shared as one JPG', (t) async {
+    await openExport(t, await seed(t, cols: 2));
+    await export(t, 'export-jpg', () => env.exports.shared.isNotEmpty);
+    final file = env.exports.shared.single.single;
+    expect(file.name, '测试作品-全图.jpg');
+    expect(file.mimeType, 'image/jpeg');
+    expect(file.bytes.sublist(0, 2), [0xFF, 0xD8]);
+    await tearDownApp(t);
+  });
+
+  testWidgets('board JPGs are one per non-empty board', (t) async {
+    await openExport(t, await seed(t, cols: 2));
+    await export(t, 'export-board-jpgs', () => env.exports.shared.isNotEmpty);
+    expect([for (final f in env.exports.shared.single) f.name], ['测试作品-A1.jpg']);
+    expect(env.exports.shared.single.single.mimeType, 'image/jpeg');
+    await tearDownApp(t);
+  });
+
   testWidgets('the mirror switch flips what is exported', (t) async {
     await openExport(t, await seed(t));
     await tap(t, find.byKey(const Key('export-mirror')));

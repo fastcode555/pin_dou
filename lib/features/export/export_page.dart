@@ -18,7 +18,7 @@ import '../common/format.dart';
 import '../project/project_loader.dart';
 import 'export_sink.dart';
 import 'pattern_pdf.dart';
-import 'pattern_png.dart';
+import 'pattern_image.dart';
 import 'usage_text.dart';
 
 /// F9: print the pattern 1:1, or share it as a PDF, PNGs or the usage list.
@@ -98,8 +98,10 @@ class _ExportState extends ConsumerState<_Export> {
         _busy ? container.h4.child(const LinearProgressIndicator()) : container.h4.mk,
         _action('export-print', Icons.print_outlined, '打印', canExport, (_) => _print()),
         _action('export-pdf', Icons.picture_as_pdf_outlined, '分享 PDF', canExport, _sharePdf),
-        _action('export-png', Icons.image_outlined, '分享整张图 PNG', canExport, _shareWholePng),
-        _action('export-board-pngs', Icons.grid_view, '分享每块板 PNG', canExport, _shareBoardPngs),
+        _action('export-png', Icons.image_outlined, '分享整张图 PNG', canExport, (o) => _shareWhole(_Format.png, o)),
+        _action('export-jpg', Icons.image_outlined, '分享整张图 JPG', canExport, (o) => _shareWhole(_Format.jpg, o)),
+        _action('export-board-pngs', Icons.grid_view, '分享每块板 PNG', canExport, (o) => _shareBoards(_Format.png, o)),
+        _action('export-board-jpgs', Icons.grid_view, '分享每块板 JPG', canExport, (o) => _shareBoards(_Format.jpg, o)),
         const Divider(),
         _action('export-copy-usage', Icons.copy_outlined, '复制用量清单', !_busy, (_) => _copyUsage()),
         _action('export-share-usage', Icons.share_outlined, '分享用量清单', !_busy, _shareUsage),
@@ -170,36 +172,39 @@ class _ExportState extends ConsumerState<_Export> {
     if (mounted) await _sink.share([pdf], origin: origin);
   }
 
-  Future<void> _shareWholePng(Rect? origin) async {
-    final g = _grid;
-    final png = await renderPatternPng(
-      grid: g,
+  /// One image of [region] in [format], titled with [part].
+  Future<ExportFile> _image(_Format format, GridRect region, int cellPx, String part, {int boardEvery = 0}) async {
+    final image = await renderPatternImage(
+      grid: _grid,
       palette: widget.palette,
-      region: GridRect(0, 0, g.width, g.height),
-      cellPx: wholePatternCellPx(g.width, g.height),
+      region: region,
+      cellPx: cellPx,
       mirrored: _mirrored,
-      boardEvery: _info.board.pegs,
-      title: _pngTitle('全图'),
+      boardEvery: boardEvery,
+      title: _pngTitle(part),
     );
-    final file = ExportFile(exportFileName(_info.name, '全图', 'png'), 'image/png', png);
+    try {
+      final bytes = format == _Format.png ? await encodePng(image) : await encodeJpg(image);
+      return ExportFile(exportFileName(_info.name, part, format.name), format.mimeType, bytes);
+    } finally {
+      image.dispose();
+    }
+  }
+
+  Future<void> _shareWhole(_Format format, Rect? origin) async {
+    final g = _grid;
+    final file = await _image(format, GridRect(0, 0, g.width, g.height), wholePatternCellPx(g.width, g.height), '全图',
+        boardEvery: _info.board.pegs);
     if (mounted) await _sink.share([file], origin: origin);
   }
 
-  Future<void> _shareBoardPngs(Rect? origin) async {
+  Future<void> _shareBoards(_Format format, Rect? origin) async {
     final layout = _info.layout;
     final files = <ExportFile>[];
     for (final board in layout.boardIds) {
       if (_empty.contains(board)) continue;
-      final png = await renderPatternPng(
-        grid: _grid,
-        palette: widget.palette,
-        region: layout.rectOf(board),
-        cellPx: 32,
-        mirrored: _mirrored,
-        title: _pngTitle(board),
-      );
+      files.add(await _image(format, layout.rectOf(board), 32, board));
       if (!mounted) return;
-      files.add(ExportFile(exportFileName(_info.name, board, 'png'), 'image/png', png));
     }
     await _sink.share(files, origin: origin);
   }
@@ -222,4 +227,15 @@ class _ExportState extends ConsumerState<_Export> {
   }
 
   Future<void> _shareUsage(Rect? origin) => _sink.shareText(_usageText(), origin: origin);
+}
+
+/// Image formats offered for sharing. For these flat-color patterns PNG is
+/// exact and usually smaller; JPG is there for apps that only take JPG.
+enum _Format {
+  png('image/png'),
+  jpg('image/jpeg');
+
+  final String mimeType;
+
+  const _Format(this.mimeType);
 }
