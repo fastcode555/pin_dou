@@ -21,7 +21,8 @@ import 'pattern_pdf.dart';
 import 'pattern_image.dart';
 import 'usage_text.dart';
 
-/// F9: print the pattern 1:1, or share it as a PDF, PNGs or the usage list.
+/// F9: print the pattern 1:1, share it as a PDF or images, save the images to the photo library, or
+/// share the usage list.
 class ExportPage extends StatelessWidget {
   final int projectId;
 
@@ -47,6 +48,9 @@ class _Export extends ConsumerStatefulWidget {
 
 class _ExportState extends ConsumerState<_Export> {
   bool _mirrored = false;
+
+  /// Format of the images shared or saved.
+  _Format _format = _Format.png;
 
   /// Paper picked on this page; null follows the settings.
   Paper? _paper;
@@ -98,10 +102,22 @@ class _ExportState extends ConsumerState<_Export> {
         _busy ? container.h4.child(const LinearProgressIndicator()) : container.h4.mk,
         _action('export-print', Icons.print_outlined, '打印', canExport, (_) => _print()),
         _action('export-pdf', Icons.picture_as_pdf_outlined, '分享 PDF', canExport, _sharePdf),
-        _action('export-png', Icons.image_outlined, '分享整张图 PNG', canExport, (o) => _shareWhole(_Format.png, o)),
-        _action('export-jpg', Icons.image_outlined, '分享整张图 JPG', canExport, (o) => _shareWhole(_Format.jpg, o)),
-        _action('export-board-pngs', Icons.grid_view, '分享每块板 PNG', canExport, (o) => _shareBoards(_Format.png, o)),
-        _action('export-board-jpgs', Icons.grid_view, '分享每块板 JPG', canExport, (o) => _shareBoards(_Format.jpg, o)),
+        const Divider(),
+        row.ph16.spacing8.children([
+          '图片格式'.text.ink.f15.mk,
+          for (final f in _Format.values)
+            ChoiceChip(
+              key: Key('image-format-${f.name}'),
+              label: f.name.toUpperCase().text.mk,
+              selected: _format == f,
+              showCheckmark: false,
+              onSelected: _busy ? null : (_) => setState(() => _format = f),
+            ),
+        ]),
+        _action('export-image', Icons.image_outlined, '分享整张图', canExport, (o) => _shareWhole(o)),
+        _action('save-image', Icons.save_alt, '保存整张图到相册', canExport, (_) => _saveWhole()),
+        _action('export-board-images', Icons.grid_view, '分享每块板', canExport, (o) => _shareBoards(o)),
+        _action('save-board-images', Icons.save_alt, '保存每块板到相册', canExport, (_) => _saveBoards()),
         const Divider(),
         _action('export-copy-usage', Icons.copy_outlined, '复制用量清单', !_busy, (_) => _copyUsage()),
         _action('export-share-usage', Icons.share_outlined, '分享用量清单', !_busy, _shareUsage),
@@ -132,7 +148,7 @@ class _ExportState extends ConsumerState<_Export> {
     try {
       await job();
     } catch (e) {
-      if (mounted) _say('导出失败：$e');
+      if (mounted) _say('导出失败：${e is PlatformException ? e.message ?? e.code : e}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -191,22 +207,46 @@ class _ExportState extends ConsumerState<_Export> {
     }
   }
 
-  Future<void> _shareWhole(_Format format, Rect? origin) async {
+  Future<ExportFile> _wholeImage() {
     final g = _grid;
-    final file = await _image(format, GridRect(0, 0, g.width, g.height), wholePatternCellPx(g.width, g.height), '全图',
+    return _image(_format, GridRect(0, 0, g.width, g.height), wholePatternCellPx(g.width, g.height), '全图',
         boardEvery: _info.board.pegs);
-    if (mounted) await _sink.share([file], origin: origin);
   }
 
-  Future<void> _shareBoards(_Format format, Rect? origin) async {
+  /// One image per non-empty board; null when the page went away meanwhile.
+  Future<List<ExportFile>?> _boardImages() async {
     final layout = _info.layout;
     final files = <ExportFile>[];
     for (final board in layout.boardIds) {
       if (_empty.contains(board)) continue;
-      files.add(await _image(format, layout.rectOf(board), 32, board));
-      if (!mounted) return;
+      files.add(await _image(_format, layout.rectOf(board), 32, board));
+      if (!mounted) return null;
     }
-    await _sink.share(files, origin: origin);
+    return files;
+  }
+
+  Future<void> _shareWhole(Rect? origin) async {
+    final file = await _wholeImage();
+    if (mounted) await _sink.share([file], origin: origin);
+  }
+
+  Future<void> _shareBoards(Rect? origin) async {
+    final files = await _boardImages();
+    if (files != null) await _sink.share(files, origin: origin);
+  }
+
+  Future<void> _saveWhole() async {
+    final file = await _wholeImage();
+    if (!mounted) return;
+    await _sink.saveToGallery([file]);
+    if (mounted) _say('已保存到相册');
+  }
+
+  Future<void> _saveBoards() async {
+    final files = await _boardImages();
+    if (files == null) return;
+    await _sink.saveToGallery(files);
+    if (mounted) _say('已保存 ${files.length} 张图到相册');
   }
 
   String _pngTitle(String part) => '${_info.name} · $part${_mirrored ? ' · 镜像' : ''}';
@@ -229,7 +269,7 @@ class _ExportState extends ConsumerState<_Export> {
   Future<void> _shareUsage(Rect? origin) => _sink.shareText(_usageText(), origin: origin);
 }
 
-/// Image formats offered for sharing. For these flat-color patterns PNG is
+/// Image formats offered for sharing and saving. For these flat-color patterns PNG is
 /// exact and usually smaller; JPG is there for apps that only take JPG.
 enum _Format {
   png('image/png'),

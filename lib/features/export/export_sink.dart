@@ -1,7 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' show Rect;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -19,7 +18,7 @@ class ExportFile {
   const ExportFile(this.name, this.mimeType, this.bytes);
 }
 
-/// Where exports leave the app: the system share sheet and print dialog.
+/// Where exports leave the app: the system share sheet, the print dialog and the photo library.
 abstract class ExportSink {
   /// [origin] is the global rect of what was tapped: iPad anchors the share sheet there
   /// and refuses to open it without one.
@@ -30,6 +29,9 @@ abstract class ExportSink {
   /// Opens the print dialog on [paper], the size [pdf] was laid out for, so
   /// the system does not start on a default paper and scale the pages.
   Future<void> printPdf(ExportFile pdf, {required Paper paper});
+
+  /// Saves each image file, bytes as they are, to the photo library.
+  Future<void> saveToGallery(List<ExportFile> files);
 }
 
 class SystemExportSink implements ExportSink {
@@ -61,6 +63,17 @@ class SystemExportSink implements ExportSink {
       format: PdfPageFormat(paper.widthMm * PdfPageFormat.mm, paper.heightMm * PdfPageFormat.mm),
       dynamicLayout: false,
     );
+  }
+
+  /// `pindou/gallery` `save` with {name, mimeType, bytes}: MediaStore on Android
+  /// (Pictures/拼豆图纸), PHPhotoLibrary on iOS. Throws when saving fails.
+  static const gallery = MethodChannel('pindou/gallery');
+
+  @override
+  Future<void> saveToGallery(List<ExportFile> files) async {
+    for (final f in files) {
+      await gallery.invokeMethod<void>('save', {'name': f.name, 'mimeType': f.mimeType, 'bytes': f.bytes});
+    }
   }
 }
 

@@ -109,17 +109,19 @@ void main() {
     await tearDownApp(t);
   });
 
+  Future<void> pickJpg(WidgetTester t) => tap(t, find.byKey(const Key('image-format-jpg')));
+
   testWidgets('board PNGs are one per non-empty board', (t) async {
     await openExport(t, await seed(t, cols: 2));
-    await export(t, 'export-board-pngs', () => env.exports.shared.isNotEmpty);
+    await export(t, 'export-board-images', () => env.exports.shared.isNotEmpty);
     expect([for (final f in env.exports.shared.single) f.name], ['测试作品-A1.png']);
     expect(env.exports.shared.single.single.mimeType, 'image/png');
     await tearDownApp(t);
   });
 
-  testWidgets('the whole pattern is shared as one PNG', (t) async {
+  testWidgets('the whole pattern is shared as one PNG by default', (t) async {
     await openExport(t, await seed(t, cols: 2));
-    await export(t, 'export-png', () => env.exports.shared.isNotEmpty);
+    await export(t, 'export-image', () => env.exports.shared.isNotEmpty);
     final file = env.exports.shared.single.single;
     expect(file.name, '测试作品-全图.png');
     expect(file.mimeType, 'image/png');
@@ -127,9 +129,10 @@ void main() {
     await tearDownApp(t);
   });
 
-  testWidgets('the whole pattern is shared as one JPG', (t) async {
+  testWidgets('with JPG picked the whole pattern is shared as one JPG', (t) async {
     await openExport(t, await seed(t, cols: 2));
-    await export(t, 'export-jpg', () => env.exports.shared.isNotEmpty);
+    await pickJpg(t);
+    await export(t, 'export-image', () => env.exports.shared.isNotEmpty);
     final file = env.exports.shared.single.single;
     expect(file.name, '测试作品-全图.jpg');
     expect(file.mimeType, 'image/jpeg');
@@ -139,16 +142,37 @@ void main() {
 
   testWidgets('board JPGs are one per non-empty board', (t) async {
     await openExport(t, await seed(t, cols: 2));
-    await export(t, 'export-board-jpgs', () => env.exports.shared.isNotEmpty);
+    await pickJpg(t);
+    await export(t, 'export-board-images', () => env.exports.shared.isNotEmpty);
     expect([for (final f in env.exports.shared.single) f.name], ['测试作品-A1.jpg']);
     expect(env.exports.shared.single.single.mimeType, 'image/jpeg');
+    await tearDownApp(t);
+  });
+
+  testWidgets('the whole pattern is saved to the photo library in the picked format', (t) async {
+    await openExport(t, await seed(t, cols: 2));
+    await export(t, 'save-image', () => env.exports.saved.isNotEmpty);
+    expect(env.exports.saved.single.single.name, '测试作品-全图.png');
+    expect(find.text('已保存到相册'), findsOneWidget);
+    await pickJpg(t);
+    await export(t, 'save-image', () => env.exports.saved.length == 2);
+    expect(env.exports.saved.last.single.mimeType, 'image/jpeg');
+    expect(env.exports.shared, isEmpty);
+    await tearDownApp(t);
+  });
+
+  testWidgets('board images are saved to the photo library, one per non-empty board', (t) async {
+    await openExport(t, await seed(t, cols: 2));
+    await export(t, 'save-board-images', () => env.exports.saved.isNotEmpty);
+    expect([for (final f in env.exports.saved.single) f.name], ['测试作品-A1.png']);
+    expect(find.text('已保存 1 张图到相册'), findsOneWidget);
     await tearDownApp(t);
   });
 
   testWidgets('the mirror switch flips what is exported', (t) async {
     await openExport(t, await seed(t));
     await tap(t, find.byKey(const Key('export-mirror')));
-    await export(t, 'export-board-pngs', () => env.exports.shared.isNotEmpty);
+    await export(t, 'export-board-images', () => env.exports.shared.isNotEmpty);
     final png = env.exports.shared.single.single.bytes;
     // 32 px cells, a one-cell margin and the 48 px title bar: the bead at
     // column 0 is drawn in column 51.
@@ -193,10 +217,10 @@ void main() {
 
   testWidgets('shares are anchored on the row that was tapped', (t) async {
     await openExport(t, await seed(t));
-    await export(t, 'export-png', () => env.exports.shared.isNotEmpty);
+    await export(t, 'export-image', () => env.exports.shared.isNotEmpty);
     await export(t, 'export-share-usage', () => env.exports.texts.isNotEmpty);
     expect(env.exports.origins, [
-      t.getRect(find.byKey(const Key('export-png'))),
+      t.getRect(find.byKey(const Key('export-image'))),
       t.getRect(find.byKey(const Key('export-share-usage'))),
     ]);
     await tearDownApp(t);
@@ -204,7 +228,7 @@ void main() {
 
   testWidgets('an empty pattern cannot be exported', (t) async {
     await openExport(t, await seed(t, grid: BeadGrid(52, 52, 'mard-221')));
-    for (final key in ['export-print', 'export-pdf', 'export-png', 'export-board-pngs']) {
+    for (final key in ['export-print', 'export-pdf', 'export-image', 'save-image', 'export-board-images', 'save-board-images']) {
       expect(tile(t, key).enabled, isFalse, reason: key);
     }
     expect(find.text('图纸是空的，没有可导出的内容'), findsOneWidget);
@@ -219,6 +243,14 @@ void main() {
     await export(t, 'export-print', () => shown(find.textContaining('导出失败')));
     expect(find.textContaining('导出失败'), findsOneWidget);
     expect(tile(t, 'export-print').enabled, isTrue);
+    await tearDownApp(t);
+  });
+
+  testWidgets('a failed save shows the platform reason, not the exception dump', (t) async {
+    env.exports.error = PlatformException(code: 'permission_denied', message: '没有相册权限，无法保存');
+    await openExport(t, await seed(t));
+    await export(t, 'save-image', () => shown(find.textContaining('导出失败')));
+    expect(find.text('导出失败：没有相册权限，无法保存'), findsOneWidget);
     await tearDownApp(t);
   });
 }

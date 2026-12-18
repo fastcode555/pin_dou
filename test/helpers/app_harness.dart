@@ -89,6 +89,9 @@ class FakeExportSink implements ExportSink {
   final texts = <String>[];
   final printed = <({ExportFile pdf, Paper paper})>[];
 
+  /// Each call's files saved to the photo library.
+  final saved = <List<ExportFile>>[];
+
   /// The anchor passed with each share or text share, in call order.
   final origins = <Rect?>[];
 
@@ -109,6 +112,9 @@ class FakeExportSink implements ExportSink {
 
   @override
   Future<void> printPdf(ExportFile pdf, {required Paper paper}) async => printed.add((pdf: _check(pdf), paper: paper));
+
+  @override
+  Future<void> saveToGallery(List<ExportFile> files) async => saved.add(_check(files));
 
   T _check<T>(T value) => error == null ? value : throw error!;
 }

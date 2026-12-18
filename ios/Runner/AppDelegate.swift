@@ -1,4 +1,5 @@
 import Flutter
+import Photos
 import UIKit
 import Vision
 
@@ -11,6 +12,9 @@ import Vision
     GeneratedPluginRegistrant.register(with: self)
     if let registrar = registrar(forPlugin: "PindouSegmenter") {
       SubjectSegmenter.register(with: registrar.messenger())
+    }
+    if let registrar = registrar(forPlugin: "PindouGallery") {
+      GallerySaver.register(with: registrar.messenger())
     }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -101,5 +105,56 @@ enum SubjectSegmenter {
   enum SegmenterError: Error {
     case badImage
     case unexpectedMask
+  }
+}
+
+/// Platform side of the `pindou/gallery` channel on iOS: `save` {name, mimeType, bytes} adds the
+/// image, bytes as they are, to the photo library (add-only access).
+enum GallerySaver {
+  static func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "pindou/gallery", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "save" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let args = call.arguments as? [String: Any],
+            let name = args["name"] as? String,
+            let bytes = args["bytes"] as? FlutterStandardTypedData
+      else {
+        result(FlutterError(code: "bad_args", message: "name, mimeType and bytes are required", details: nil))
+        return
+      }
+      authorize { allowed in
+        guard allowed else {
+          DispatchQueue.main.async {
+            result(FlutterError(code: "permission_denied", message: "没有相册权限，无法保存", details: nil))
+          }
+          return
+        }
+        PHPhotoLibrary.shared().performChanges({
+          let options = PHAssetResourceCreationOptions()
+          options.originalFilename = name
+          PHAssetCreationRequest.forAsset().addResource(with: .photo, data: bytes.data, options: options)
+        }) { ok, error in
+          DispatchQueue.main.async {
+            if ok {
+              result(nil)
+            } else {
+              result(FlutterError(code: "save_failed", message: error?.localizedDescription ?? "保存失败", details: nil))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /// Add-only access on iOS 14+, full access before that (add-only did not exist).
+  private static func authorize(_ done: @escaping (Bool) -> Void) {
+    if #available(iOS 14, *) {
+      PHPhotoLibrary.requestAuthorization(for: .addOnly) { done($0 == .authorized || $0 == .limited) }
+    } else {
+      PHPhotoLibrary.requestAuthorization { done($0 == .authorized) }
+    }
   }
 }
