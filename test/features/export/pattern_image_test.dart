@@ -221,4 +221,19 @@ void main() {
     expect(c624 * c624 * 626 * 626, lessThanOrEqualTo(maxImagePixels));
     expect(c624, greaterThanOrEqualTo(4));
   });
+
+  test('9 boards of 104 still get codes, within the larger budget for codes', () {
+    final c = wholePatternCellPx(312, 312);
+    expect(c, codeCellPx);
+    expect(c * c * 314 * 314, lessThanOrEqualTo(maxCodedImagePixels));
+    expect(c * 314, lessThanOrEqualTo(maxImageSide));
+  });
+
+  test('patterns too large for codes keep the plain budget', () {
+    final c = wholePatternCellPx(416, 416);
+    expect(c, lessThan(codeCellPx));
+    expect(c * c * 418 * 418, lessThanOrEqualTo(maxImagePixels));
+    // Too long for codes on one side, though few pixels overall.
+    expect(wholePatternCellPx(520, 52), lessThan(codeCellPx));
+  });
 }

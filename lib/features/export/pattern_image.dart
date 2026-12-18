@@ -20,6 +20,13 @@ const int maxImageSide = 8192;
 /// Most pixels in the grid part of a whole-pattern image (about 96 MB while drawn).
 const int maxImagePixels = 24000000;
 
+/// Smallest cell, in pixels, that gets its bead's code printed.
+const int codeCellPx = 18;
+
+/// Most pixels in the grid part of a whole-pattern image raised to
+/// [codeCellPx] so that it gets codes (about 192 MB while drawn).
+const int maxCodedImagePixels = 48000000;
+
 /// Background of the row and column number bands.
 const int rulerArgb = 0xFFF3E6CC;
 
@@ -34,11 +41,19 @@ const _cellLine = Color(0xFFCCCCCC);
 const _majorLine = Color(0xFF555555);
 
 /// Pixels per cell for an image of the whole pattern: up to 40, as large as
-/// fits [maxImageSide] and [maxImagePixels]; at least 4.
+/// fits [maxImageSide] and [maxImagePixels]; at least 4. When that is too
+/// small for codes, [codeCellPx] instead if it fits [maxImageSide] and
+/// [maxCodedImagePixels], so that a pattern of up to 9 boards of 104 still
+/// shows every bead's code.
 int wholePatternCellPx(int columns, int rows) {
   final bySide = (maxImageSide - _reservePx) ~/ (math.max(columns, rows) + 2);
-  final byPixels = math.sqrt(maxImagePixels / ((columns + 2) * (rows + 2))).floor();
-  return math.min(bySide, byPixels).clamp(4, 40);
+  final cells = (columns + 2) * (rows + 2);
+  final byPixels = math.sqrt(maxImagePixels / cells).floor();
+  final px = math.min(bySide, byPixels).clamp(4, 40);
+  if (px < codeCellPx && bySide >= codeCellPx && codeCellPx * codeCellPx * cells <= maxCodedImagePixels) {
+    return codeCellPx;
+  }
+  return px;
 }
 
 /// 「50×52 / 5色 / 共742颗」 for a [width]×[height] region using [rows].
@@ -50,7 +65,7 @@ String patternSummary(int width, int height, List<UsageRow> rows) {
 /// The cells in [region] at [cellPx] pixels per cell, laid out for sharing:
 /// an optional 48 px [title] bar, a one-cell band of column numbers above and
 /// below and row numbers left and right (counted from 1 within the region),
-/// each bead's code from 18 px per cell, and under it a legend: the
+/// each bead's code from [codeCellPx] per cell, and under it a legend: the
 /// [patternSummary] line and one chip per color, most used first.
 /// [boardEvery] > 0 draws board lines every that many cells; [numberEvery] > 0
 /// starts the numbers from 1 again every that many cells; [mirrored] flips
@@ -99,7 +114,7 @@ Future<ui.Image> renderPatternImage({
     Paint()..filterQuality = FilterQuality.none,
   );
 
-  if (cellPx >= 18) _paintCodes(canvas, grid, palette, region, cellPx, mirrored, Offset(left, gridTop));
+  if (cellPx >= codeCellPx) _paintCodes(canvas, grid, palette, region, cellPx, mirrored, Offset(left, gridTop));
 
   // Lines on cell boundaries, widest last: cells (from 8 px), every 13 cells,
   // boards, then the frame.
