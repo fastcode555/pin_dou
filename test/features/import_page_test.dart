@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
 import 'package:pin_dou/features/import/image_importer.dart';
+import 'package:pin_dou/platform/platform_caps.dart';
 
 import '../helpers/app_harness.dart';
 import '../helpers/images.dart';
@@ -68,6 +69,15 @@ void main() {
     await openImport(t);
     expect(find.text('从相册选择'), findsOneWidget);
     expect(find.text('拍照'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('desktop picks from files and offers no camera', (t) async {
+    env = TestEnv(importer: importer, caps: PlatformCaps.of(TargetPlatform.windows));
+    await openImport(t);
+    expect(find.text('从文件选择'), findsOneWidget);
+    expect(find.text('拍照'), findsNothing);
+    expect(find.text('选好图片后，在下一步调整构图'), findsOneWidget);
     await tearDownApp(t);
   });
 

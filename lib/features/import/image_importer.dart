@@ -5,11 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../platform/platform_caps.dart';
 import '../common/image_codec.dart';
 
 enum ImportSource { gallery, camera }
 
-/// Lets the user pick (or shoot) a photo and roughly crop / rotate it.
+/// Lets the user pick (or shoot) a photo and roughly crop / rotate it where the platform can crop.
 abstract class ImageImporter {
   /// Cropped image bytes, or null when the user cancels at any step.
   Future<Uint8List?> pickAndCrop(ImportSource source);
@@ -19,7 +20,10 @@ class PickerImageImporter implements ImageImporter {
   final ImagePicker _picker;
   final ImageCropper _cropper;
 
-  PickerImageImporter({ImagePicker? picker, ImageCropper? cropper})
+  /// False where image_cropper has no screens (desktop): the picked file is read as it is.
+  final bool crop;
+
+  PickerImageImporter({ImagePicker? picker, ImageCropper? cropper, this.crop = true})
       : _picker = picker ?? ImagePicker(),
         _cropper = cropper ?? ImageCropper();
 
@@ -29,6 +33,8 @@ class PickerImageImporter implements ImageImporter {
       source: source == ImportSource.camera ? ImageSource.camera : ImageSource.gallery,
     );
     if (picked == null) return null;
+    // Desktop pickers hand back the user's own file, not a copy: read it, never delete it.
+    if (!crop) return picked.readAsBytes();
     final CroppedFile? cropped;
     try {
       cropped = await _cropper.cropImage(
@@ -80,4 +86,5 @@ void _deleteQuietly(String path) {
   }
 }
 
-final imageImporterProvider = Provider<ImageImporter>((_) => PickerImageImporter());
+final imageImporterProvider =
+    Provider<ImageImporter>((ref) => PickerImageImporter(crop: ref.watch(platformCapsProvider).canCrop));

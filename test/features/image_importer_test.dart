@@ -109,4 +109,16 @@ void main() {
     expect(await PickerImageImporter(picker: picker, cropper: cropper).pickAndCrop(ImportSource.gallery), isNull);
     expect(picker.source, ImageSource.gallery);
   });
+
+  test('without cropping reads the picked file and leaves it alone', () async {
+    // On desktop the picker hands back the user's own file, not a temporary copy.
+    final picked = File('${dir.path}/picked.png')..writeAsBytesSync([4, 5, 6]);
+    final picker = _FakePicker()..result = XFile(picked.path);
+    final cropper = _FakeCropper();
+    final bytes =
+        await PickerImageImporter(picker: picker, cropper: cropper, crop: false).pickAndCrop(ImportSource.gallery);
+    expect(bytes, [4, 5, 6]);
+    expect(cropper.sourcePath, isNull);
+    expect(picked.existsSync(), isTrue);
+  });
 }

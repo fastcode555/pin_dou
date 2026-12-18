@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,7 @@ import 'package:pin_dou/core/imaging/raster.dart';
 import 'package:pin_dou/features/bead/screen_awake.dart';
 import 'package:pin_dou/features/export/export_sink.dart';
 import 'package:pin_dou/features/import/image_importer.dart';
+import 'package:pin_dou/platform/platform_caps.dart';
 import 'package:pin_dou/platform/subject_segmenter.dart';
 
 /// Temp storage root + in-memory database for tests.
@@ -27,7 +29,11 @@ class TestEnv {
   /// Replaces the default synchronous [DirectGridGenerator] override.
   final Override? generatorOverride;
 
-  TestEnv({this.importer, this.generatorOverride}) {
+  /// What the platform can do; a phone's unless given.
+  final PlatformCaps caps;
+
+  TestEnv({this.importer, this.generatorOverride, PlatformCaps? caps})
+      : caps = caps ?? PlatformCaps.of(TargetPlatform.android) {
     // rootBundle caches asset futures globally; one created in an earlier test's fake-async
     // zone never completes in the next test.
     rootBundle.clear();
@@ -61,6 +67,7 @@ class TestEnv {
         screenAwakeProvider.overrideWithValue(screenAwake),
         exportSinkProvider.overrideWithValue(exports),
         subjectSegmenterProvider.overrideWithValue(segmenter),
+        platformCapsProvider.overrideWithValue(caps),
         if (importer != null) imageImporterProvider.overrideWithValue(importer!),
       ];
 

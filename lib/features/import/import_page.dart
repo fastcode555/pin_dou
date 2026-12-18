@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../platform/platform_caps.dart';
 import '../../res/tailwind_ext.dart';
 import '../common/image_codec.dart';
 import '../create/draft.dart';
@@ -60,22 +61,24 @@ class _ImportPageState extends ConsumerState<ImportPage> {
 
   @override
   Widget build(BuildContext context) {
+    final caps = ref.watch(platformCapsProvider);
     return Scaffold(
       appBar: AppBar(title: '新建作品'.text.f18.medium.mk),
       body: column.crossStretch.p20.spacing16.children([
         _SourceCard(
           icon: Icons.photo_library_outlined,
-          title: '从相册选择',
+          title: caps.isDesktop ? '从文件选择' : '从相册选择',
           enabled: !_busy,
           onTap: () => _import(ImportSource.gallery),
         ),
-        _SourceCard(
-          icon: Icons.photo_camera_outlined,
-          title: '拍照',
-          enabled: !_busy,
-          onTap: () => _import(ImportSource.camera),
-        ),
-        '先粗裁掉不要的部分，精确构图在下一步'.text.inkSub.f13.center.mk,
+        if (caps.hasCamera)
+          _SourceCard(
+            icon: Icons.photo_camera_outlined,
+            title: '拍照',
+            enabled: !_busy,
+            onTap: () => _import(ImportSource.camera),
+          ),
+        (caps.canCrop ? '先粗裁掉不要的部分，精确构图在下一步' : '选好图片后，在下一步调整构图').text.inkSub.f13.center.mk,
         if (_busy) '正在读取图片…'.text.inkSub.f13.center.mk,
       ]),
     );
