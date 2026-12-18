@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pin_dou/features/common/adaptive.dart';
 import 'package:pin_dou/core/boards/board_layout.dart';
 import 'package:pin_dou/core/boards/sizing.dart';
 import 'package:pin_dou/core/imaging/compose.dart';
@@ -41,8 +42,12 @@ void main() {
 
   Draft draft(WidgetTester t) => container(t).read(draftProvider)!;
 
-  Future<void> openSize(WidgetTester t, RgbaImage img) async {
-    await t.binding.setSurfaceSize(const Size(800, 1400));
+  Future<void> openSize(WidgetTester t, RgbaImage img, {Size? window}) async {
+    if (window != null) {
+      t.setWindowSize(window);
+    } else {
+      await t.binding.setSurfaceSize(const Size(800, 1400));
+    }
     await t.pumpWidget(env.app());
     await settle(t);
     final c = container(t);
@@ -264,6 +269,19 @@ void main() {
     await tap(t, find.text('放弃'));
     expect(find.text('尺寸与构图'), findsNothing);
     expect(container(t).read(draftProvider), isNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('a wide window puts the controls in a panel right of the preview', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699), window: const Size(1280, 800));
+    expect(find.byType(TwoPane), findsOneWidget);
+    expect(t.getTopLeft(find.byKey(const Key('slider-zoom'))).dx, greaterThan(920));
+    expect(t.getTopLeft(find.widgetWithText(FilledButton, '下一步')).dx, greaterThan(920));
+    expect(t.getRect(find.byKey(const Key('composition-preview'))).right, lessThanOrEqualTo(920));
+    // The preview uses the height the window has, not the phone's 300.
+    expect(t.getSize(find.byKey(const Key('composition-preview'))).height, greaterThan(400));
+    await tap(t, find.widgetWithText(FilledButton, '下一步'));
+    expect(find.byKey(const Key('compare-view')), findsOneWidget);
     await tearDownApp(t);
   });
 }

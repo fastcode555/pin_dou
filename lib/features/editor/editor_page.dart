@@ -12,6 +12,7 @@ import '../../core/grid/bead_grid.dart';
 import '../../core/grid/grid_raster.dart';
 import '../../data/project_store.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/adaptive.dart';
 import '../common/image_codec.dart';
 import '../common/thumbnail.dart';
 import '../create/discard_dialog.dart';
@@ -300,10 +301,91 @@ class _EditorState extends ConsumerState<_Editor> {
     return (code: c.code, argb: c.argb);
   }
 
+  /// Keeps the canvas (and its zoom) when the window crosses the wide breakpoint.
+  final _viewportKey = GlobalKey();
+
+  Widget _toolChips() => wrap.spacing8.runSpacing4.children([
+        for (final tool in EditorTool.values)
+          ChoiceChip(
+            key: Key('tool-${tool.name}'),
+            label: _toolNames[tool]!.text.mk,
+            selected: _tool == tool,
+            showCheckmark: false,
+            onSelected: (_) => setState(() => _tool = tool),
+          ),
+      ]);
+
+  Widget _currentColor() {
+    final current = widget.palette.colors[_color];
+    return container.key(const Key('current-color')).rounded8.border1.borderDivider.ph8.pv6.child(
+          row.min.spacing6.children([
+            container.s20.rounded4.border1.borderDivider.color(Color(current.argb)).mk,
+            current.code.text.ink.f14.mk,
+          ]),
+        ).click(onTap: _chooseColor);
+  }
+
+  Widget _replaceButton() =>
+      TextButton(key: const Key('replace-color'), onPressed: _replaceColor, child: '整色替换'.text.mk);
+
+  List<Widget> _toggles() => [
+        FilterChip(
+          key: const Key('toggle-grid'),
+          label: '网格'.text.mk,
+          selected: _showGrid,
+          onSelected: (v) => setState(() => _showGrid = v),
+        ),
+        FilterChip(
+          key: const Key('toggle-codes'),
+          label: '色号'.text.mk,
+          selected: _showCodes,
+          onSelected: (v) => setState(() => _showCodes = v),
+        ),
+      ];
+
+  /// The tools under the canvas on a phone.
+  Widget _bottomBar() => SafeArea(
+        child: column.min.crossStretch.ph12.pv8.spacing8.children([
+          _toolChips(),
+          wrap.crossCenter.spacing8.runSpacing4.children([_currentColor(), _replaceButton(), ..._toggles()]),
+        ]),
+      );
+
+  /// The tools beside the canvas in a wide window.
+  Widget _sidePanel() => SingleChildScrollView(
+        child: column.crossStart.p16.spacing12.children([
+          '工具'.text.inkSub.f13.mk,
+          _toolChips(),
+          const Divider(),
+          '颜色'.text.inkSub.f13.mk,
+          row.spacing8.children([_currentColor(), _replaceButton()]),
+          const Divider(),
+          '显示'.text.inkSub.f13.mk,
+          wrap.spacing8.children(_toggles()),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final drawing = _tool == EditorTool.brush || _tool == EditorTool.eraser;
-    final current = widget.palette.colors[_color];
+    final wide = isWide(context);
+    final viewport = PatternViewport(
+      key: _viewportKey,
+      columns: _grid.width,
+      rows: _grid.height,
+      image: _image,
+      pending: Map.of(_overlay),
+      labelAt: _labelAt,
+      showGrid: _showGrid,
+      showLabels: _showCodes,
+      boardEvery: widget.detail.info.board.pegs,
+      mode: drawing ? ViewportMode.draw : ViewportMode.pan,
+      onTapCell: _tapCell,
+      onStrokeStart: _strokeStart,
+      onStrokeUpdate: _paint,
+      onStrokeEnd: _strokeEnd,
+      onStrokeCancel: _strokeCancel,
+    );
     return PopScope(
       canPop: !_saving && (!_dirty || _leaving),
       onPopInvokedWithResult: (didPop, _) => _onPop(didPop),
@@ -330,57 +412,8 @@ class _EditorState extends ConsumerState<_Editor> {
             ),
           ],
         ),
-        body: PatternViewport(
-          columns: _grid.width,
-          rows: _grid.height,
-          image: _image,
-          pending: Map.of(_overlay),
-          labelAt: _labelAt,
-          showGrid: _showGrid,
-          showLabels: _showCodes,
-          boardEvery: widget.detail.info.board.pegs,
-          mode: drawing ? ViewportMode.draw : ViewportMode.pan,
-          onTapCell: _tapCell,
-          onStrokeStart: _strokeStart,
-          onStrokeUpdate: _paint,
-          onStrokeEnd: _strokeEnd,
-          onStrokeCancel: _strokeCancel,
-        ),
-        bottomNavigationBar: SafeArea(
-          child: column.min.crossStretch.ph12.pv8.spacing8.children([
-            wrap.spacing8.runSpacing4.children([
-              for (final tool in EditorTool.values)
-                ChoiceChip(
-                  key: Key('tool-${tool.name}'),
-                  label: _toolNames[tool]!.text.mk,
-                  selected: _tool == tool,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => _tool = tool),
-                ),
-            ]),
-            wrap.crossCenter.spacing8.runSpacing4.children([
-              container.key(const Key('current-color')).rounded8.border1.borderDivider.ph8.pv6.child(
-                    row.min.spacing6.children([
-                      container.s20.rounded4.border1.borderDivider.color(Color(current.argb)).mk,
-                      current.code.text.ink.f14.mk,
-                    ]),
-                  ).click(onTap: _chooseColor),
-              TextButton(key: const Key('replace-color'), onPressed: _replaceColor, child: '整色替换'.text.mk),
-              FilterChip(
-                key: const Key('toggle-grid'),
-                label: '网格'.text.mk,
-                selected: _showGrid,
-                onSelected: (v) => setState(() => _showGrid = v),
-              ),
-              FilterChip(
-                key: const Key('toggle-codes'),
-                label: '色号'.text.mk,
-                selected: _showCodes,
-                onSelected: (v) => setState(() => _showCodes = v),
-              ),
-            ]),
-          ]),
-        ),
+        body: wide ? TwoPane(main: viewport, side: _sidePanel()) : viewport,
+        bottomNavigationBar: wide ? null : _bottomBar(),
       ),
     );
   }

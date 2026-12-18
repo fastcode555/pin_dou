@@ -15,6 +15,7 @@ import '../../core/imaging/generation.dart';
 import '../../core/imaging/raster.dart';
 import '../../data/inventory_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/adaptive.dart';
 import '../common/format.dart';
 import '../common/image_codec.dart';
 import '../common/name_dialog.dart';
@@ -177,6 +178,32 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
     final layout = d.layout;
     final notifier = ref.read(draftProvider.notifier);
 
+    Widget compare(double maxHeight) => CompareView(
+          key: const Key('compare-view'),
+          original: _original,
+          srcW: d.source.width,
+          srcH: d.source.height,
+          composition: shown?.composition ?? d.composition,
+          pattern: _pattern,
+          gridW: shown?.gridWidth ?? layout.gridWidth,
+          gridH: shown?.gridHeight ?? layout.gridHeight,
+          maxHeight: maxHeight,
+        );
+    final progress = st.busy ? container.h2.child(const LinearProgressIndicator(minHeight: 2)) : container.h2.mk;
+    final status = _status(st, paletteAsync, nothingOwned: nothingOwned);
+    final params = ParamPanel(
+      params: d.params,
+      paletteId: d.paletteId,
+      ownedCount: inventory?.values.where((e) => e.owned).length,
+      onChanged: notifier.setParams,
+      onPaletteChanged: notifier.setPalette,
+      onNothingOwned: () => ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: _nothingOwnedHint.text.mk)),
+    );
+    final save = FilledButton(onPressed: canSave ? () => _save(d, st) : null, child: '保存'.text.mk);
+    final wide = isWide(context);
+
     return PopScope(
       canPop: !_saving && (widget.from == 'size' || !d.dirty || _leaving),
       onPopInvokedWithResult: (didPop, _) => _onPop(didPop, d),
@@ -192,39 +219,36 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
         ),
         body: AbsorbPointer(
           absorbing: _saving,
-          child: column.crossStretch.children([
-            st.busy ? container.h2.child(const LinearProgressIndicator(minHeight: 2)) : container.h2.mk,
-            container.ph16.pt10.child(CompareView(
-              key: const Key('compare-view'),
-              original: _original,
-              srcW: d.source.width,
-              srcH: d.source.height,
-              composition: shown?.composition ?? d.composition,
-              pattern: _pattern,
-              gridW: shown?.gridWidth ?? layout.gridWidth,
-              gridH: shown?.gridHeight ?? layout.gridHeight,
-            )),
-            container.ph16.pt8.child(_status(st, paletteAsync, nothingOwned: nothingOwned)),
-            container.expanded.child(SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: ParamPanel(
-                params: d.params,
-                paletteId: d.paletteId,
-                ownedCount: inventory?.values.where((e) => e.owned).length,
-                onChanged: notifier.setParams,
-                onPaletteChanged: notifier.setPalette,
-                onNothingOwned: () => ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(SnackBar(content: _nothingOwnedHint.text.mk)),
-              ),
-            )),
-          ]),
+          child: wide
+              ? TwoPane(
+                  main: column.crossStretch.children([
+                    progress,
+                    container.expanded.child(LayoutBuilder(
+                      builder: (context, box) => column.center.crossStretch.p24.spacing12.children([
+                        compare(box.maxHeight - 80),
+                        status,
+                      ]),
+                    )),
+                  ]),
+                  side: column.crossStretch.children([
+                    container.expanded.child(SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      child: params,
+                    )),
+                    container.ph16.pv12.child(save),
+                  ]),
+                )
+              : column.crossStretch.children([
+                  progress,
+                  container.ph16.pt10.child(compare(320)),
+                  container.ph16.pt8.child(status),
+                  container.expanded.child(SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: params,
+                  )),
+                ]),
         ),
-        bottomNavigationBar: SafeArea(
-          child: container.ph16.pv8.child(
-            FilledButton(onPressed: canSave ? () => _save(d, st) : null, child: '保存'.text.mk),
-          ),
-        ),
+        bottomNavigationBar: wide ? null : SafeArea(child: container.ph16.pv8.child(save)),
       ),
     );
   }

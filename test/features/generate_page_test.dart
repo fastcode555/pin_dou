@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pin_dou/features/common/adaptive.dart';
+import 'package:pin_dou/features/generate/param_panel.dart';
 import 'package:pin_dou/app/providers.dart';
 import 'package:pin_dou/core/imaging/params.dart';
 import 'package:pin_dou/core/imaging/raster.dart';
@@ -66,8 +68,13 @@ void main() {
   Draft? draft(WidgetTester t) => container(t).read(draftProvider);
 
   /// A new draft reaches the generate page from the size step, as in the app.
-  Future<void> openGenerate(WidgetTester t, {RgbaImage? img, String route = '/create/generate?from=size'}) async {
-    await t.binding.setSurfaceSize(const Size(800, 1700));
+  Future<void> openGenerate(WidgetTester t,
+      {RgbaImage? img, String route = '/create/generate?from=size', Size? window}) async {
+    if (window != null) {
+      t.setWindowSize(window);
+    } else {
+      await t.binding.setSurfaceSize(const Size(800, 1700));
+    }
     await t.pumpWidget(env.app());
     await settle(t);
     final image = img ?? quadImage(64, 64);
@@ -238,6 +245,16 @@ void main() {
     expect(saveButton(t).onPressed, isNull);
     await settle(t);
     expect(saveButton(t).onPressed, isNotNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('a wide window puts the parameters in a panel right of the comparison', (t) async {
+    await openGenerate(t, window: const Size(1280, 800));
+    expect(find.byType(TwoPane), findsOneWidget);
+    expect(t.getTopLeft(find.byType(ParamPanel)).dx, greaterThan(920));
+    expect(t.getTopLeft(find.widgetWithText(FilledButton, '保存')).dx, greaterThan(920));
+    expect(t.getRect(find.byKey(const Key('compare-view'))).right, lessThanOrEqualTo(920));
+    expect(t.getSize(find.byKey(const Key('compare-view'))).height, greaterThan(400));
     await tearDownApp(t);
   });
 }

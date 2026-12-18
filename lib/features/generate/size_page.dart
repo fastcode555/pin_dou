@@ -13,6 +13,7 @@ import '../../core/imaging/compose.dart';
 import '../../core/imaging/raster.dart';
 import '../../data/settings_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/adaptive.dart';
 import '../common/format.dart';
 import '../common/image_codec.dart';
 import '../create/draft.dart';
@@ -139,6 +140,72 @@ class _SizePageState extends ConsumerState<SizePage> {
     final hCm = finishedSizeCm(gh, pitchMm: s.pitchMm, shrinkPct: s.shrinkPct);
     final beads = estimateBeadCount(d.source, d.composition, gw, gh);
 
+    Widget preview(double maxHeight) => CompositionPreview(
+          key: const Key('composition-preview'),
+          image: _image,
+          srcW: d.source.width,
+          srcH: d.source.height,
+          layout: layout,
+          composition: d.composition,
+          onChanged: notifier.setComposition,
+          maxHeight: maxHeight,
+        );
+    final hint = (isWide(context) ? '拖动选取保留区域，滚轮或双指缩放' : '拖动选取保留区域，双指缩放').text.inkSub.f12.center.mk;
+    final controls = column.crossStart.p16.spacing12.children([
+      _StatsCard(gw: gw, gh: gh, wCm: wCm, hCm: hCm, beads: beads),
+      '板型'.text.inkSub.f13.mk,
+      SegmentedButton<BoardType>(
+        segments: [
+          for (final b in BoardType.values)
+            ButtonSegment(value: b, label: '${b.pegs} 钉'.text.mk),
+        ],
+        selected: {d.board},
+        showSelectedIcon: false,
+        onSelectionChanged: (v) => _setBoard(v.single, s),
+      ),
+      '方式'.text.inkSub.f13.mk,
+      SegmentedButton<bool>(
+        segments: [
+          ButtonSegment(value: false, label: '按板数'.text.mk),
+          ButtonSegment(value: true, label: '按宽度'.text.mk),
+        ],
+        selected: {_byWidth},
+        showSelectedIcon: false,
+        onSelectionChanged: (v) => setState(() => _byWidth = v.single),
+      ),
+      if (_byWidth) _widthRow(d, s) else _stepperRow(d),
+      if (_limitNote != null) _limitNote!.text.danger.f13.mk,
+      '构图'.text.inkSub.f13.mk,
+      SegmentedButton<FitMode>(
+        segments: [
+          ButtonSegment(value: FitMode.cover, label: '铺满'.text.mk),
+          ButtonSegment(value: FitMode.contain, label: '完整放入'.text.mk),
+        ],
+        selected: {d.composition.fit},
+        showSelectedIcon: false,
+        // Switching mode starts from a centred, unzoomed placement.
+        onSelectionChanged: (v) =>
+            notifier.setComposition(Composition(fit: v.single, align: d.composition.align)),
+      ),
+      _zoomRow(d),
+      if (d.composition.fit == FitMode.contain || d.composition.zoom < 1)
+        SegmentedButton<GridAlign>(
+          segments: [
+            ButtonSegment(value: GridAlign.center, label: '居中'.text.mk),
+            ButtonSegment(value: GridAlign.topLeft, label: '左上'.text.mk),
+          ],
+          selected: {d.composition.align},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) =>
+              notifier.setComposition(d.composition.copyWith(align: v.single)),
+        ),
+    ]);
+    final next = FilledButton(
+      onPressed: () => Debouncer.instance.doubleClickCheck(
+          () => _fromGenerate ? context.pop() : context.push('/create/generate?from=size')),
+      child: '下一步'.text.mk,
+    );
+
     return PopScope(
       // Going back to the import step leaves the flow: ask before dropping work. Background
       // removal is still part of it, so going back there keeps everything.
@@ -146,85 +213,32 @@ class _SizePageState extends ConsumerState<SizePage> {
       onPopInvokedWithResult: (didPop, _) => _onPop(didPop, d),
       child: Scaffold(
         appBar: AppBar(title: '尺寸与构图'.text.f18.medium.mk),
-        // The preview shrinks with the space left (keyboard up, small phones) so the
-        // controls below always keep room.
-        body: LayoutBuilder(
-            builder: (context, box) => column.crossStretch.children([
-                  container.ph16.pt12.pb8.child(CompositionPreview(
-                    key: const Key('composition-preview'),
-                    image: _image,
-                    srcW: d.source.width,
-                    srcH: d.source.height,
-                    layout: layout,
-                    composition: d.composition,
-                    onChanged: notifier.setComposition,
-                    maxHeight: math.min(300, box.maxHeight * 0.45),
-                  )),
-                  container.ph16.child(
-                    '拖动选取保留区域，双指缩放'.text.inkSub.f12.center.mk,
-                  ),
+        body: isWide(context)
+            ? TwoPane(
+                main: LayoutBuilder(
+                  builder: (context, box) => column.center.crossStretch.p24.spacing12.children([
+                    preview(box.maxHeight - 96),
+                    hint,
+                  ]),
+                ),
+                side: column.crossStretch.children([
+                  container.expanded.child(SingleChildScrollView(child: controls)),
+                  container.ph16.pv12.child(next),
+                ]),
+              )
+            // The preview shrinks with the space left (keyboard up, small phones) so the
+            // controls below always keep room.
+            : LayoutBuilder(
+                builder: (context, box) => column.crossStretch.children([
+                  container.ph16.pt12.pb8.child(preview(math.min(300, box.maxHeight * 0.45))),
+                  container.ph16.child(hint),
                   container.expanded.child(SingleChildScrollView(
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                    child: column.crossStart.p16.spacing12.children([
-                      _StatsCard(gw: gw, gh: gh, wCm: wCm, hCm: hCm, beads: beads),
-                      '板型'.text.inkSub.f13.mk,
-                      SegmentedButton<BoardType>(
-                        segments: [
-                          for (final b in BoardType.values)
-                            ButtonSegment(value: b, label: '${b.pegs} 钉'.text.mk),
-                        ],
-                        selected: {d.board},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (v) => _setBoard(v.single, s),
-                      ),
-                      '方式'.text.inkSub.f13.mk,
-                      SegmentedButton<bool>(
-                        segments: [
-                          ButtonSegment(value: false, label: '按板数'.text.mk),
-                          ButtonSegment(value: true, label: '按宽度'.text.mk),
-                        ],
-                        selected: {_byWidth},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (v) => setState(() => _byWidth = v.single),
-                      ),
-                      if (_byWidth) _widthRow(d, s) else _stepperRow(d),
-                      if (_limitNote != null) _limitNote!.text.danger.f13.mk,
-                      '构图'.text.inkSub.f13.mk,
-                      SegmentedButton<FitMode>(
-                        segments: [
-                          ButtonSegment(value: FitMode.cover, label: '铺满'.text.mk),
-                          ButtonSegment(value: FitMode.contain, label: '完整放入'.text.mk),
-                        ],
-                        selected: {d.composition.fit},
-                        showSelectedIcon: false,
-                        // Switching mode starts from a centred, unzoomed placement.
-                        onSelectionChanged: (v) =>
-                            notifier.setComposition(Composition(fit: v.single, align: d.composition.align)),
-                      ),
-                      _zoomRow(d),
-                      if (d.composition.fit == FitMode.contain || d.composition.zoom < 1)
-                        SegmentedButton<GridAlign>(
-                          segments: [
-                            ButtonSegment(value: GridAlign.center, label: '居中'.text.mk),
-                            ButtonSegment(value: GridAlign.topLeft, label: '左上'.text.mk),
-                          ],
-                          selected: {d.composition.align},
-                          showSelectedIcon: false,
-                          onSelectionChanged: (v) =>
-                              notifier.setComposition(d.composition.copyWith(align: v.single)),
-                        ),
-                    ]),
+                    child: controls,
                   )),
-                ])),
-        bottomNavigationBar: SafeArea(
-          child: container.ph16.pv8.child(
-            FilledButton(
-              onPressed: () => Debouncer.instance.doubleClickCheck(
-                  () => _fromGenerate ? context.pop() : context.push('/create/generate?from=size')),
-              child: '下一步'.text.mk,
-            ),
-          ),
-        ),
+                ]),
+              ),
+        bottomNavigationBar: isWide(context) ? null : SafeArea(child: container.ph16.pv8.child(next)),
       ),
     );
   }

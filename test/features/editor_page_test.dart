@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pin_dou/features/common/adaptive.dart';
+import 'package:pin_dou/features/pattern/pattern_viewport.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/data/project_store.dart';
 
@@ -305,5 +307,40 @@ void main() {
     expect(find.text('放弃这次修改？'), findsNothing);
     expect(shown(find.byKey(const Key('edit-pattern'))), isTrue);
     await tearDownApp(t);
+  });
+
+  group('wide window', () {
+    Future<void> openWide(WidgetTester t, int id) async {
+      t.setWindowSize(const Size(1280, 800));
+      await t.pumpWidget(env.app());
+      await settle(t);
+      GoRouter.of(t.element(find.byType(Scaffold).first)).go('/projects/$id/edit');
+      await settleUntil(t, () => shown(find.byKey(const Key('tool-brush'))));
+    }
+
+    testWidgets('puts the tools in a panel right of the canvas', (t) async {
+      await openWide(t, await seed(t));
+      expect(find.byType(TwoPane), findsOneWidget);
+      for (final key in ['tool-brush', 'current-color', 'replace-color', 'toggle-grid']) {
+        expect(t.getTopLeft(find.byKey(Key(key))).dx, greaterThan(920), reason: key);
+      }
+      expect(t.getRect(find.byType(PatternViewport)).right, lessThanOrEqualTo(920));
+      await tearDownApp(t);
+    });
+
+    testWidgets('narrowing the window keeps unsaved edits and the tool', (t) async {
+      await openWide(t, await seed(t));
+      await tap(t, find.byKey(const Key('tool-eraser')));
+      await tapCell(t, 0, 0);
+      await stroke(t, (0, 0), (1, 0));
+      expect(enabled(t, 'undo'), isTrue);
+      t.setWindowSize(const Size(600, 1000));
+      await settle(t);
+      expect(find.byType(TwoPane), findsNothing);
+      expect(enabled(t, 'undo'), isTrue);
+      expect(selected(t, 'eraser'), isTrue);
+      expect(canSave(t), isTrue);
+      await tearDownApp(t);
+    });
   });
 }
