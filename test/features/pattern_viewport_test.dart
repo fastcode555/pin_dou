@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/features/pattern/pattern_viewport.dart';
 
@@ -115,5 +117,89 @@ void main() {
         ..rect(color: const Color(0xFFFFFFFF))
         ..rect(color: const Color(0xFF123456)),
     );
+  });
+
+  group('mouse and trackpad', () {
+    /// Taps [at] and returns the cell reported.
+    Future<(int, int)> cellAt(WidgetTester t, List<(int, int)> taps, Offset at) async {
+      await t.tapAt(at);
+      return taps.removeLast();
+    }
+
+    Future<List<(int, int)>> pumpPan(WidgetTester t) async {
+      final taps = <(int, int)>[];
+      await pump(t, PatternViewport(columns: 52, rows: 52, image: null, onTapCell: (x, y) => taps.add((x, y))));
+      return taps;
+    }
+
+    testWidgets('the wheel zooms in around the pointer', (t) async {
+      final taps = await pumpPan(t);
+      final at = cellCenter(t, 40, 40, columns: 52, rows: 52);
+      final beside = cellCenter(t, 41, 40, columns: 52, rows: 52);
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      await t.sendEventToBinding(mouse.hover(at));
+      await t.sendEventToBinding(mouse.scroll(const Offset(0, -300)));
+      await t.pump();
+      expect(await cellAt(t, taps, at), (40, 40));
+      // Cells got bigger: one fitted cell to the right is still the same cell.
+      expect(await cellAt(t, taps, beside), (40, 40));
+    });
+
+    testWidgets('scrolling down zooms out no further than half the fitted size', (t) async {
+      final taps = await pumpPan(t);
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      final box = t.getRect(find.byType(PatternViewport));
+      await t.sendEventToBinding(mouse.hover(box.center));
+      for (var i = 0; i < 10; i++) {
+        await t.sendEventToBinding(mouse.scroll(const Offset(0, 300)));
+      }
+      await t.pump();
+      // At half size the pattern spans a quarter of the box each side of the centre.
+      expect(await cellAt(t, taps, box.center), (26, 26));
+      await t.tapAt(box.topLeft + const Offset(4, 4));
+      expect(taps, isEmpty);
+    });
+
+    testWidgets('a trackpad pinch zooms around the fingers', (t) async {
+      final taps = await pumpPan(t);
+      final at = cellCenter(t, 40, 40, columns: 52, rows: 52);
+      final beside = cellCenter(t, 41, 40, columns: 52, rows: 52);
+      final pad = TestPointer(2, PointerDeviceKind.trackpad);
+      await t.sendEventToBinding(pad.panZoomStart(at));
+      await t.sendEventToBinding(pad.panZoomUpdate(at, scale: 3));
+      await t.sendEventToBinding(pad.panZoomEnd());
+      await t.pump();
+      expect(await cellAt(t, taps, at), (40, 40));
+      expect(await cellAt(t, taps, beside), (40, 40));
+    });
+
+    testWidgets('a middle-button drag pans instead of drawing', (t) async {
+      final events = <String>[];
+      await pump(t, drawing(events));
+      final g = await t.startGesture(cellCenter(t, 1, 1, columns: 10, rows: 10),
+          kind: PointerDeviceKind.mouse, buttons: kMiddleMouseButton);
+      await g.moveTo(cellCenter(t, 6, 1, columns: 10, rows: 10));
+      await g.up();
+      expect(events, isEmpty);
+    });
+
+    testWidgets('holding space turns a drag into panning', (t) async {
+      final events = <String>[];
+      await pump(t, drawing(events));
+      await t.sendKeyDownEvent(LogicalKeyboardKey.space);
+      final g = await t.startGesture(cellCenter(t, 1, 1, columns: 10, rows: 10), kind: PointerDeviceKind.mouse);
+      await g.moveTo(cellCenter(t, 6, 1, columns: 10, rows: 10));
+      // Letting go of space mid-drag does not turn the rest into a stroke.
+      await t.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await g.moveTo(cellCenter(t, 7, 1, columns: 10, rows: 10));
+      await g.up();
+      expect(events, isEmpty);
+      // With space up again, a press draws (on a fresh, fitted view).
+      await pump(t, drawing(<String>[], columns: 9)); // another grid size refits the view
+      await pump(t, drawing(events));
+      final h = await t.startGesture(cellCenter(t, 1, 1, columns: 10, rows: 10), kind: PointerDeviceKind.mouse);
+      await h.up();
+      expect(events.first, startsWith('start'));
+    });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
@@ -282,6 +283,17 @@ void main() {
     expect(t.getSize(find.byKey(const Key('composition-preview'))).height, greaterThan(400));
     await tap(t, find.widgetWithText(FilledButton, '下一步'));
     expect(find.byKey(const Key('compare-view')), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('the mouse wheel over the preview zooms the pattern', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699), window: const Size(1280, 800));
+    expect(find.text('100%'), findsOneWidget);
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await t.sendEventToBinding(mouse.hover(t.getCenter(find.byKey(const Key('composition-preview')))));
+    await t.sendEventToBinding(mouse.scroll(const Offset(0, 300)));
+    await settle(t);
+    expect(find.text('37%'), findsOneWidget);
     await tearDownApp(t);
   });
 }

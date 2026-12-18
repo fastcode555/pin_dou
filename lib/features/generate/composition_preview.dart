@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
@@ -9,7 +10,7 @@ import '../../core/imaging/compose.dart';
 import '../../res/colours.dart';
 
 /// The board array with the image placed per [composition]. One finger pans,
-/// two fingers zoom; every change is reported through [onChanged].
+/// two fingers (or the mouse wheel) zoom; every change is reported through [onChanged].
 class CompositionPreview extends StatefulWidget {
   final ui.Image? image;
   final int srcW;
@@ -51,7 +52,15 @@ class _CompositionPreviewState extends State<CompositionPreview> {
         w = h * gw / gh;
       }
       final cellPx = w / gw;
-      return container.center.child(GestureDetector(
+      return container.center.child(Listener(
+        onPointerSignal: (e) {
+          if (e is! PointerScrollEvent) return;
+          GestureBinding.instance.pointerSignalResolver.register(e, (event) {
+            final dy = (event as PointerScrollEvent).scrollDelta.dy;
+            if (dy != 0) widget.onChanged(zoomComposition(widget.composition, math.exp(-dy / 300)));
+          });
+        },
+        child: GestureDetector(
         onScaleStart: (_) {
           _live = widget.composition;
           _startZoom = widget.composition.zoom;
@@ -81,7 +90,7 @@ class _CompositionPreviewState extends State<CompositionPreview> {
             labelStyle: ts.f11.white.mk,
           ),
         ),
-      ));
+      )));
     });
   }
 }

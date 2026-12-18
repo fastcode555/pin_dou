@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/editor/grid_edit.dart';
 import '../../res/colours.dart';
@@ -12,7 +13,8 @@ import 'view_transform.dart';
 typedef CellLabel = ({String code, int argb});
 
 /// pan: one finger pans and taps; draw: one finger draws strokes.
-/// Two fingers always pinch-zoom and pan.
+/// Two fingers always pinch-zoom and pan. With a mouse, the wheel and a trackpad pinch zoom, and
+/// a middle-button drag or a drag with space held pans in either mode.
 enum ViewportMode { pan, draw }
 
 /// Pan / pinch-zoom view of a [columns]×[rows] grid of cells, drawing only
@@ -103,6 +105,10 @@ class _PatternViewportState extends State<PatternViewport> {
   double _pinchDistance = 0;
   Offset _pinchFocal = Offset.zero;
 
+  /// Trackpad gesture so far: its scale and pan at the last update.
+  double _padScale = 1;
+  Offset _padPan = Offset.zero;
+
   Size get _cells => Size(widget.columns.toDouble(), widget.rows.toDouble());
 
   @override
@@ -141,13 +147,48 @@ class _PatternViewportState extends State<PatternViewport> {
 
   bool _inside(int x, int y) => x >= 0 && y >= 0 && x < widget.columns && y < widget.rows;
 
+  /// Zoom limits: half the fitted size up to [_maxCellPx] per cell.
+  ViewTransform _zoom(ViewTransform v, Offset focal, double factor) {
+    final fit = ViewTransform.fit(_cells, _size).scale;
+    return v.zoomAt(focal, factor, minScale: fit * 0.5, maxScale: math.max(_maxCellPx, fit));
+  }
+
+  void _onSignal(PointerSignalEvent e) {
+    if (_view == null || e is! PointerScrollEvent) return;
+    // Claimed here so a scrollable around the viewport does not scroll as well.
+    GestureBinding.instance.pointerSignalResolver.register(e, (event) {
+      final dy = (event as PointerScrollEvent).scrollDelta.dy;
+      if (dy != 0) _setView(_zoom(_view!, event.localPosition, math.exp(-dy / 300)));
+    });
+  }
+
+  void _onPadStart(PointerPanZoomStartEvent e) {
+    _padScale = 1;
+    _padPan = Offset.zero;
+  }
+
+  void _onPadUpdate(PointerPanZoomUpdateEvent e) {
+    if (_view == null) return;
+    final factor = _padScale > 0 && e.scale > 0 ? e.scale / _padScale : 1.0;
+    _setView(_zoom(_view!.panBy(e.pan - _padPan), e.localPosition + e.pan, factor));
+    _padScale = e.scale;
+    _padPan = e.pan;
+  }
+
+  /// A drag that moves the view whatever the mode: middle mouse button, or space held.
+  static bool _forcesPan(PointerDownEvent e) =>
+      e.buttons & kMiddleMouseButton != 0 ||
+      HardwareKeyboard.instance.logicalKeysPressed.contains(LogicalKeyboardKey.space);
+
   void _onDown(PointerDownEvent e) {
     if (_view == null) return;
     _pointers[e.pointer] = e.localPosition;
     if (_pointers.length == 1) {
       _primary = e.pointer;
       _downAt = e.localPosition;
-      if (widget.mode == ViewportMode.draw) {
+      if (_forcesPan(e)) {
+        _gesture = _Gesture.pan;
+      } else if (widget.mode == ViewportMode.draw) {
         _gesture = _Gesture.stroke;
         _strokeStarted = false;
         _strokeCell = null;
@@ -250,10 +291,7 @@ class _PatternViewportState extends State<PatternViewport> {
     final (a, b) = _pair;
     final focal = (a + b) / 2, distance = (a - b).distance;
     final factor = _pinchDistance > 0 && distance > 0 ? distance / _pinchDistance : 1.0;
-    final fit = ViewTransform.fit(_cells, _size).scale;
-    _setView(_view!
-        .panBy(focal - _pinchFocal)
-        .zoomAt(focal, factor, minScale: fit * 0.5, maxScale: math.max(_maxCellPx, fit)));
+    _setView(_zoom(_view!.panBy(focal - _pinchFocal), focal, factor));
     _pinchFocal = focal;
     _pinchDistance = distance;
   }
@@ -268,6 +306,9 @@ class _PatternViewportState extends State<PatternViewport> {
         onPointerMove: _onMove,
         onPointerUp: (e) => _onUp(e, cancelled: false),
         onPointerCancel: (e) => _onUp(e, cancelled: true),
+        onPointerSignal: _onSignal,
+        onPointerPanZoomStart: _onPadStart,
+        onPointerPanZoomUpdate: _onPadUpdate,
         child: CustomPaint(
           size: box.biggest,
           painter: _ViewportPainter(

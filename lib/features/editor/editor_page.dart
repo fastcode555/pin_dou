@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
@@ -389,7 +390,7 @@ class _EditorState extends ConsumerState<_Editor> {
     return PopScope(
       canPop: !_saving && (!_dirty || _leaving),
       onPopInvokedWithResult: (didPop, _) => _onPop(didPop),
-      child: Scaffold(
+      child: CallbackShortcuts(bindings: _shortcuts(), child: Focus(autofocus: true, child: Scaffold(
         appBar: AppBar(
           title: '编辑图纸'.text.f18.medium.mk,
           actions: [
@@ -414,7 +415,34 @@ class _EditorState extends ConsumerState<_Editor> {
         ),
         body: wide ? TwoPane(main: viewport, side: _sidePanel()) : viewport,
         bottomNavigationBar: wide ? null : _bottomBar(),
-      ),
+      ))),
     );
+  }
+
+  /// ⌘ on macOS and Ctrl elsewhere; both are bound everywhere, as neither means anything else here.
+  Map<ShortcutActivator, VoidCallback> _shortcuts() {
+    void ifCan(bool can, VoidCallback run) {
+      if (can && !_saving) run();
+    }
+
+    void undo() => ifCan(_history.canUndo, _undo);
+    void redo() => ifCan(_history.canRedo, _redo);
+    void save() => ifCan(_dirty, _save);
+    void pick(EditorTool t) => setState(() => _tool = t);
+    const z = LogicalKeyboardKey.keyZ;
+    return {
+      const SingleActivator(z, control: true): undo,
+      const SingleActivator(z, meta: true): undo,
+      const SingleActivator(z, control: true, shift: true): redo,
+      const SingleActivator(z, meta: true, shift: true): redo,
+      const SingleActivator(LogicalKeyboardKey.keyY, control: true): redo,
+      const SingleActivator(LogicalKeyboardKey.keyS, control: true): save,
+      const SingleActivator(LogicalKeyboardKey.keyS, meta: true): save,
+      const SingleActivator(LogicalKeyboardKey.keyB): () => pick(EditorTool.brush),
+      const SingleActivator(LogicalKeyboardKey.keyE): () => pick(EditorTool.eraser),
+      const SingleActivator(LogicalKeyboardKey.keyI): () => pick(EditorTool.picker),
+      const SingleActivator(LogicalKeyboardKey.keyG): () => pick(EditorTool.fill),
+      const SingleActivator(LogicalKeyboardKey.keyV): () => pick(EditorTool.move),
+    };
   }
 }

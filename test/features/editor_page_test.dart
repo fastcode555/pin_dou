@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -340,6 +341,63 @@ void main() {
       expect(enabled(t, 'undo'), isTrue);
       expect(selected(t, 'eraser'), isTrue);
       expect(canSave(t), isTrue);
+      await tearDownApp(t);
+    });
+  });
+
+  group('keyboard', () {
+    Future<void> keys(WidgetTester t, List<LogicalKeyboardKey> held, LogicalKeyboardKey key) async {
+      for (final k in held) {
+        await t.sendKeyDownEvent(k);
+      }
+      await t.sendKeyEvent(key);
+      for (final k in held.reversed) {
+        await t.sendKeyUpEvent(k);
+      }
+      await settle(t);
+    }
+
+    testWidgets('letters pick tools', (t) async {
+      await openEditor(t, await seed(t));
+      for (final (key, tool) in [
+        (LogicalKeyboardKey.keyB, 'brush'),
+        (LogicalKeyboardKey.keyE, 'eraser'),
+        (LogicalKeyboardKey.keyI, 'picker'),
+        (LogicalKeyboardKey.keyG, 'fill'),
+        (LogicalKeyboardKey.keyV, 'move'),
+      ]) {
+        await keys(t, [], key);
+        expect(selected(t, tool), isTrue, reason: tool);
+      }
+      await tearDownApp(t);
+    });
+
+    testWidgets('Ctrl or Cmd Z undoes; shift redoes; Ctrl Y redoes', (t) async {
+      await openEditor(t, await seed(t));
+      await tap(t, find.byKey(const Key('tool-eraser')));
+      await stroke(t, (0, 0), (1, 0));
+      await keys(t, [LogicalKeyboardKey.control], LogicalKeyboardKey.keyZ);
+      expect(enabled(t, 'undo'), isFalse);
+      await keys(t, [LogicalKeyboardKey.control, LogicalKeyboardKey.shift], LogicalKeyboardKey.keyZ);
+      expect(enabled(t, 'undo'), isTrue);
+      await keys(t, [LogicalKeyboardKey.meta], LogicalKeyboardKey.keyZ);
+      expect(enabled(t, 'undo'), isFalse);
+      await keys(t, [LogicalKeyboardKey.control], LogicalKeyboardKey.keyY);
+      expect(enabled(t, 'undo'), isTrue);
+      await tearDownApp(t);
+    });
+
+    testWidgets('Ctrl S saves, and only when there is something to save', (t) async {
+      final id = await seed(t);
+      await openEditor(t, id);
+      await keys(t, [LogicalKeyboardKey.control], LogicalKeyboardKey.keyS);
+      expect(find.text('已保存'), findsNothing);
+      await tap(t, find.byKey(const Key('tool-eraser')));
+      await stroke(t, (0, 0), (1, 0));
+      await keys(t, [LogicalKeyboardKey.meta], LogicalKeyboardKey.keyS);
+      await settleUntil(t, () => shown(find.text('已保存')));
+      expect(canSave(t), isFalse);
+      expect((await savedGrid(t, id)).at(0, 0), 0);
       await tearDownApp(t);
     });
   });
