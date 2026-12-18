@@ -201,7 +201,8 @@ class _SizePageState extends ConsumerState<SizePage> {
                         onSelectionChanged: (v) =>
                             notifier.setComposition(Composition(fit: v.single, align: d.composition.align)),
                       ),
-                      if (d.composition.fit == FitMode.contain)
+                      _zoomRow(d),
+                      if (d.composition.fit == FitMode.contain || d.composition.zoom < 1)
                         SegmentedButton<GridAlign>(
                           segments: [
                             ButtonSegment(value: GridAlign.center, label: '居中'.text.mk),
@@ -257,6 +258,29 @@ class _SizePageState extends ConsumerState<SizePage> {
       stepper('横', 'cols', d.cols, (v) => _setBlocks(v, d.rows)),
       stepper('竖', 'rows', d.rows, (v) => _setBlocks(d.cols, v)),
       '块'.text.inkSub.f14.mk,
+    ]);
+  }
+
+  /// Pattern size 20–300 %: below 100 % the picture shrinks inside the board, so fewer beads.
+  Widget _zoomRow(Draft d) {
+    final c = d.composition, layout = d.layout;
+    final pct = (c.zoom * 100).round().clamp(20, 300);
+    final (pw, ph) = patternCells(d.source.width, d.source.height, c, layout.gridWidth, layout.gridHeight);
+    return column.crossStretch.children([
+      row.spaceBetween.children([
+        '图案大小'.text.ink.f15.mk,
+        '$pct%'.text.inkSub.f14.mk,
+      ]),
+      Slider(
+        key: const Key('slider-zoom'),
+        value: pct.toDouble(),
+        min: 20,
+        max: 300,
+        divisions: 56,
+        label: '$pct%',
+        onChanged: (v) => ref.read(draftProvider.notifier).setComposition(c.copyWith(zoom: v / 100)),
+      ),
+      '图案 $pw × $ph 格'.text.inkSub.f13.mk,
     ]);
   }
 

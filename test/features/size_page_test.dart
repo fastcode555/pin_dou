@@ -72,6 +72,26 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('the pattern size slider shrinks the picture and the bead estimate', (t) async {
+    await openSize(t, solidImage(400, 400, 0xFF336699));
+    expect(find.text('100%'), findsOneWidget);
+    expect(find.text('图案 52 × 52 格'), findsOneWidget);
+    final slider = find.byKey(const Key('slider-zoom'));
+    await t.ensureVisible(slider);
+    await settle(t);
+    // 20..300 across the track: tap a bit before the 1/10 mark for 45-50%.
+    final box = t.getRect(slider);
+    await t.tapAt(Offset(box.left + 24 + (box.width - 48) * (30 / 280), box.center.dy));
+    await settle(t);
+    final zoom = draft(t).composition.zoom;
+    expect(zoom, inInclusiveRange(0.45, 0.55));
+    final cells = (52 * zoom).round();
+    expect(find.text('图案 $cells × $cells 格'), findsOneWidget);
+    expect(find.text('${(zoom * 100).round()}%'), findsOneWidget);
+    expect(find.text('预计 ~2,704 颗'), findsNothing);
+    await tearDownApp(t);
+  });
+
   testWidgets('steppers change blocks and stop at the limit', (t) async {
     await openSize(t, solidImage(400, 300, 0xFF336699));
     await tap(t, find.byKey(const Key('cols-plus')));

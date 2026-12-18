@@ -79,10 +79,17 @@ void main() {
     }
   });
 
-  test('zoom is clamped to at least 1', () {
-    final a = composeToWork(redBlue, const Composition(zoom: 0.2), 4, 4);
-    final b = composeToWork(redBlue, const Composition(), 4, 4);
+  test('zoom is clamped to at least 0.2', () {
+    final a = composeToWork(solid(10, 10, red), const Composition(zoom: 0.05), 50, 50);
+    final b = composeToWork(solid(10, 10, red), const Composition(zoom: 0.2), 50, 50);
     expect(a.pixels, b.pixels);
+  });
+
+  test('zoom below 1 leaves the rest of the board transparent', () {
+    final out = composeToWork(solid(10, 10, red), const Composition(zoom: 0.5), 40, 40);
+    expect(px(out, 20, 20), red);
+    expect(px(out, 2, 2)[3], 0);
+    expect(px(out, 37, 37)[3], 0);
   });
 
   test('Composition equality', () {

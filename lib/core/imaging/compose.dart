@@ -5,6 +5,9 @@ import 'raster.dart';
 
 enum FitMode { cover, contain }
 
+/// Zoom range: below 1 the picture shrinks inside the board, leaving empty cells around it.
+const double minZoom = 0.2, maxZoom = 8;
+
 /// Placement along an axis where the image does not fill the board.
 /// (Named GridAlign to avoid clashing with Flutter's Align widget.)
 enum GridAlign { center, topLeft }
@@ -55,7 +58,7 @@ double _scale(int srcW, int srcH, Composition c, int outW, int outH) {
   final base = c.fit == FitMode.cover
       ? math.max(outW / srcW, outH / srcH)
       : math.min(outW / srcW, outH / srcH);
-  return base * c.zoom.clamp(1.0, 8.0);
+  return base * c.zoom.clamp(minZoom, maxZoom);
 }
 
 /// Output pixels per source pixel when placing [src] on [outW]×[outH] per [c].
@@ -97,9 +100,18 @@ Composition panComposition(Composition c,
   );
 }
 
-/// Multiplies the zoom by [factor], kept within 1..8.
+/// Multiplies the zoom by [factor], kept within [minZoom]..[maxZoom].
 Composition zoomComposition(Composition c, double factor) =>
-    c.copyWith(zoom: (c.zoom * factor).clamp(1.0, 8.0));
+    c.copyWith(zoom: (c.zoom * factor).clamp(minZoom, maxZoom));
+
+/// Cells of the [outW]×[outH] board the picture covers, per axis (rounded).
+(int, int) patternCells(int srcW, int srcH, Composition c, int outW, int outH) {
+  if (srcW == 0 || srcH == 0) return (0, 0);
+  final r = composeRect(srcW, srcH, c, outW, outH);
+  int span(double start, double size, int out) =>
+      (math.min(out.toDouble(), start + size) - math.max(0.0, start)).clamp(0.0, out.toDouble()).round();
+  return (span(r.left, r.width, outW), span(r.top, r.height, outH));
+}
 
 /// Expected bead count before cleanup and outline: cells whose centre falls on the image, on a pixel that is
 /// at least half opaque. The centre stands in for the generator's "at least half of the cell opaque" rule,
