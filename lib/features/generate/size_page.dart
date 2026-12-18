@@ -13,6 +13,7 @@ import '../../core/imaging/compose.dart';
 import '../../core/imaging/raster.dart';
 import '../../data/settings_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../../platform/platform_caps.dart';
 import '../common/adaptive.dart';
 import '../common/format.dart';
 import '../common/image_codec.dart';
@@ -150,7 +151,7 @@ class _SizePageState extends ConsumerState<SizePage> {
           onChanged: notifier.setComposition,
           maxHeight: maxHeight,
         );
-    final hint = (isWide(context) ? '拖动选取保留区域，滚轮或双指缩放' : '拖动选取保留区域，双指缩放').text.inkSub.f12.center.mk;
+    final hint = (ref.watch(platformCapsProvider).isDesktop ? '拖动选取保留区域，滚轮或双指缩放' : '拖动选取保留区域，双指缩放').text.inkSub.f12.center.mk;
     final controls = column.crossStart.p16.spacing12.children([
       _StatsCard(gw: gw, gh: gh, wCm: wCm, hCm: hCm, beads: beads),
       '板型'.text.inkSub.f13.mk,

@@ -31,6 +31,10 @@ class PlatformCaps {
       };
 
   bool get isDesktop => saveTarget == SaveTarget.files;
+
+  /// Database and projects go to the app support folder on desktop, where Documents is the user's
+  /// own (and often synced) folder; phones keep the app's Documents, where existing data lives.
+  bool get dataInAppSupport => isDesktop;
 }
 
 final platformCapsProvider = Provider<PlatformCaps>((_) => PlatformCaps.of(defaultTargetPlatform));

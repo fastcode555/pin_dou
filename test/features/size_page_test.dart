@@ -5,6 +5,7 @@ import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pin_dou/features/common/adaptive.dart';
+import 'package:pin_dou/platform/platform_caps.dart';
 import 'package:pin_dou/core/boards/board_layout.dart';
 import 'package:pin_dou/core/boards/sizing.dart';
 import 'package:pin_dou/core/imaging/compose.dart';
@@ -294,6 +295,17 @@ void main() {
     await t.sendEventToBinding(mouse.scroll(const Offset(0, 300)));
     await settle(t);
     expect(find.text('37%'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('the wheel is only mentioned on desktop', (t) async {
+    env = TestEnv(caps: PlatformCaps.of(TargetPlatform.android));
+    await openSize(t, solidImage(400, 300, 0xFF336699), window: const Size(1280, 800));
+    expect(find.text('拖动选取保留区域，双指缩放'), findsOneWidget);
+    await tearDownApp(t);
+    env = TestEnv(caps: PlatformCaps.of(TargetPlatform.macOS));
+    await openSize(t, solidImage(400, 300, 0xFF336699), window: const Size(1280, 800));
+    expect(find.text('拖动选取保留区域，滚轮或双指缩放'), findsOneWidget);
     await tearDownApp(t);
   });
 }

@@ -1,7 +1,7 @@
 # Builds every platform. Pushing a v* tag (e.g. v1.2.0) also publishes a GitHub Release with:
 #   pindou-<version>-android.apk           signed with the release key from the repository secrets
 #   pindou-<version>-ios-unsigned.ipa      unsigned: sign it yourself to install
-#   pindou-<version>-macos.dmg             unsigned: right-click → Open the first time
+#   pindou-<version>-macos.dmg             unsigned: first launch needs System Settings → Privacy & Security → Open Anyway
 #   pindou-<version>-windows-setup.exe
 #   pindou-<version>-linux-x64.tar.gz
 # Running it by hand (Actions → Release → Run workflow) only uploads the files as workflow artifacts.
@@ -208,7 +208,14 @@ jobs:
           --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
           --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
       - name: Installer
+        env:
+          # Git Bash would otherwise rewrite ISCC's /D... switches as POSIX paths.
+          MSYS_NO_PATHCONV: '1'
         run: |
+          # Flutter apps need the VC++ runtime next to the exe on machines without the redistributable.
+          for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+            cp "/c/Windows/System32/$dll" build/windows/x64/runner/Release/
+          done
           iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
           if [ ! -f "$iscc" ]; then choco install innosetup -y --no-progress; fi
           "$iscc" "/DAppVersion=${{ needs.version.outputs.name }}" \

@@ -401,4 +401,18 @@ void main() {
       await tearDownApp(t);
     });
   });
+
+  testWidgets('space held for panning does not press a focused chip', (t) async {
+    await openEditor(t, await seed(t));
+    final grid = find.byKey(const Key('toggle-grid'));
+    // The deepest widget in the chip: its nearest focus node is the chip's own.
+    final inner = find.descendant(of: grid, matching: find.byWidgetPredicate((_) => true)).last;
+    Focus.of(t.element(inner)).requestFocus();
+    await t.pump();
+    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<FilterChip>(), isNotNull);
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await settle(t);
+    expect(t.widget<FilterChip>(grid).selected, isTrue);
+    await tearDownApp(t);
+  });
 }

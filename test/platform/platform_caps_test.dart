@@ -26,4 +26,13 @@ void main() {
           reason: '$p');
     }
   });
+
+  test('desktop keeps data in the app support folder, not the user\'s Documents', () {
+    for (final p in TargetPlatform.values) {
+      expect(PlatformCaps.of(p).dataInAppSupport, PlatformCaps.of(p).isDesktop, reason: '$p');
+    }
+    expect(PlatformCaps.of(TargetPlatform.windows).dataInAppSupport, isTrue);
+    // Phones keep their existing data where it is.
+    expect(PlatformCaps.of(TargetPlatform.android).dataInAppSupport, isFalse);
+  });
 }

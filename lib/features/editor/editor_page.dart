@@ -443,6 +443,9 @@ class _EditorState extends ConsumerState<_Editor> {
       const SingleActivator(LogicalKeyboardKey.keyI): () => pick(EditorTool.picker),
       const SingleActivator(LogicalKeyboardKey.keyG): () => pick(EditorTool.fill),
       const SingleActivator(LogicalKeyboardKey.keyV): () => pick(EditorTool.move),
+      // Space is held to pan (see PatternViewport): taken here so it does not press a focused chip,
+      // nor end unhandled at the system (a beep on macOS).
+      const SingleActivator(LogicalKeyboardKey.space): () {},
     };
   }
 }
