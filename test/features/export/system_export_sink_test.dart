@@ -1,8 +1,28 @@
 import 'dart:io';
 
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/features/export/export_sink.dart';
+
+/// Save dialogs that answer at once: [saveTo] for a file, [folder] for a folder (null = cancelled).
+class _FakeDialogs extends FileSelectorPlatform {
+  String? saveTo;
+  String? folder;
+  String? suggested;
+
+  @override
+  Future<FileSaveLocation?> getSaveLocation({
+    List<XTypeGroup>? acceptedTypeGroups,
+    SaveDialogOptions options = const SaveDialogOptions(),
+  }) async {
+    suggested = options.suggestedName;
+    return saveTo == null ? null : FileSaveLocation(saveTo!);
+  }
+
+  @override
+  Future<String?> getDirectoryPath({String? initialDirectory, String? confirmButtonText}) async => folder;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -63,5 +83,33 @@ void main() {
       () => SystemExportSink().saveToGallery([ExportFile('a.png', 'image/png', Uint8List.fromList([1]))]),
       throwsA(isA<MissingPluginException>()),
     );
+  });
+
+  group('saving to files', () {
+    late _FakeDialogs dialogs;
+    final png = ExportFile('图-全图.png', 'image/png', Uint8List.fromList([1, 2, 3]));
+
+    setUp(() => FileSelectorPlatform.instance = dialogs = _FakeDialogs());
+
+    test('one file goes where the save dialog says, named as suggested', () async {
+      dialogs.saveTo = '${tmp.path}/picked.png';
+      expect(await SystemExportSink().saveToFiles([png]), '${tmp.path}/picked.png');
+      expect(dialogs.suggested, '图-全图.png');
+      expect(File('${tmp.path}/picked.png').readAsBytesSync(), [1, 2, 3]);
+    });
+
+    test('several files go into the picked folder under their own names', () async {
+      dialogs.folder = tmp.path;
+      final a1 = ExportFile('图-A1.png', 'image/png', Uint8List.fromList([7]));
+      expect(await SystemExportSink().saveToFiles([png, a1]), tmp.path);
+      expect(File('${tmp.path}/图-全图.png').readAsBytesSync(), [1, 2, 3]);
+      expect(File('${tmp.path}/图-A1.png').readAsBytesSync(), [7]);
+    });
+
+    test('cancelling either dialog writes nothing', () async {
+      expect(await SystemExportSink().saveToFiles([png]), isNull);
+      expect(await SystemExportSink().saveToFiles([png, png]), isNull);
+      expect(tmp.listSync(), isEmpty);
+    });
   });
 }

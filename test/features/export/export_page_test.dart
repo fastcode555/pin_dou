@@ -11,6 +11,7 @@ import 'package:pin_dou/core/boards/board_layout.dart';
 import 'package:pin_dou/core/boards/print_plan.dart';
 import 'package:pin_dou/core/color/palette.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
+import 'package:pin_dou/platform/platform_caps.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/projects.dart';
@@ -54,7 +55,7 @@ void main() {
     await t.pumpWidget(env.app());
     await settle(t);
     GoRouter.of(t.element(find.byType(Scaffold).first)).go('/projects/$id/export');
-    await settleUntil(t, () => shown(find.byKey(const Key('export-pdf'))));
+    await settleUntil(t, () => shown(find.byKey(const Key('export-print'))));
   }
 
   Future<void> tearDownApp(WidgetTester t) async {
@@ -252,5 +253,75 @@ void main() {
     await export(t, 'save-image', () => shown(find.textContaining('导出失败')));
     expect(find.text('导出失败：没有相册权限，无法保存'), findsOneWidget);
     await tearDownApp(t);
+  });
+
+  group('desktop', () {
+    const shares = ['export-pdf', 'export-image', 'export-board-images', 'export-share-usage'];
+
+    testWidgets('Windows has no share sheet: nothing offers to share', (t) async {
+      env = TestEnv(caps: PlatformCaps.of(TargetPlatform.windows));
+      await openExport(t, await seed(t));
+      for (final key in shares) {
+        expect(find.byKey(Key(key)), findsNothing, reason: key);
+      }
+      expect(find.byKey(const Key('export-copy-usage')), findsOneWidget);
+      await tearDownApp(t);
+    });
+
+    testWidgets('macOS keeps sharing next to saving to files', (t) async {
+      env = TestEnv(caps: PlatformCaps.of(TargetPlatform.macOS));
+      await openExport(t, await seed(t));
+      for (final key in shares) {
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+      expect(find.text('保存整张图到文件…'), findsOneWidget);
+      await tearDownApp(t);
+    });
+
+    testWidgets('the whole pattern is saved to a file, not the photo library', (t) async {
+      env = TestEnv(caps: PlatformCaps.of(TargetPlatform.windows));
+      env.exports.saveLocation = r'C:\图纸\测试作品-全图.png';
+      await openExport(t, await seed(t));
+      expect(find.text('保存整张图到文件…'), findsOneWidget);
+      await export(t, 'save-image', () => env.exports.filed.isNotEmpty);
+      expect(env.exports.filed.single.single.name, '测试作品-全图.png');
+      expect(env.exports.saved, isEmpty);
+      expect(find.text(r'已保存到 C:\图纸\测试作品-全图.png'), findsOneWidget);
+      await tearDownApp(t);
+    });
+
+    testWidgets('board images go into one folder', (t) async {
+      env = TestEnv(caps: PlatformCaps.of(TargetPlatform.linux));
+      env.exports.saveLocation = '/home/me/图纸';
+      await openExport(t, await seed(t, cols: 2));
+      expect(find.text('保存每块板到文件夹…'), findsOneWidget);
+      await export(t, 'save-board-images', () => env.exports.filed.isNotEmpty);
+      expect([for (final f in env.exports.filed.single) f.name], ['测试作品-A1.png']);
+      expect(find.text('已保存 1 张图到 /home/me/图纸'), findsOneWidget);
+      await tearDownApp(t);
+    });
+
+    testWidgets('the PDF can be saved to a file', (t) async {
+      env = TestEnv(caps: PlatformCaps.of(TargetPlatform.windows));
+      await openExport(t, await seed(t));
+      await export(t, 'save-pdf', () => env.exports.filed.isNotEmpty);
+      expect(env.exports.filed.single.single.name, '测试作品-图纸.pdf');
+      await tearDownApp(t);
+    });
+
+    testWidgets('phones have no save-PDF row', (t) async {
+      await openExport(t, await seed(t));
+      expect(find.byKey(const Key('save-pdf')), findsNothing);
+      await tearDownApp(t);
+    });
+
+    testWidgets('cancelling the save dialog says nothing', (t) async {
+      env = TestEnv(caps: PlatformCaps.of(TargetPlatform.windows));
+      env.exports.saveLocation = null;
+      await openExport(t, await seed(t));
+      await export(t, 'save-image', () => env.exports.filed.isNotEmpty);
+      expect(find.textContaining('已保存'), findsNothing);
+      await tearDownApp(t);
+    });
   });
 }

@@ -98,6 +98,12 @@ class FakeExportSink implements ExportSink {
   /// Each call's files saved to the photo library.
   final saved = <List<ExportFile>>[];
 
+  /// Each call's files saved through a save dialog.
+  final filed = <List<ExportFile>>[];
+
+  /// Where the save dialog puts them; null as if the user cancelled.
+  String? saveLocation = '/导出';
+
   /// The anchor passed with each share or text share, in call order.
   final origins = <Rect?>[];
 
@@ -121,6 +127,12 @@ class FakeExportSink implements ExportSink {
 
   @override
   Future<void> saveToGallery(List<ExportFile> files) async => saved.add(_check(files));
+
+  @override
+  Future<String?> saveToFiles(List<ExportFile> files) async {
+    filed.add(_check(files));
+    return saveLocation;
+  }
 
   T _check<T>(T value) => error == null ? value : throw error!;
 }

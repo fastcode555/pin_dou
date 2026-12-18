@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
@@ -18,7 +20,8 @@ class ExportFile {
   const ExportFile(this.name, this.mimeType, this.bytes);
 }
 
-/// Where exports leave the app: the system share sheet, the print dialog and the photo library.
+/// Where exports leave the app: the system share sheet, the print dialog, the photo library and,
+/// on desktop, files.
 abstract class ExportSink {
   /// [origin] is the global rect of what was tapped: iPad anchors the share sheet there
   /// and refuses to open it without one.
@@ -32,6 +35,10 @@ abstract class ExportSink {
 
   /// Saves each image file, bytes as they are, to the photo library.
   Future<void> saveToGallery(List<ExportFile> files);
+
+  /// Desktop: one file through a save dialog, several into a folder the user picks (same names
+  /// there are replaced). Where they went, or null when the user cancelled.
+  Future<String?> saveToFiles(List<ExportFile> files);
 }
 
 class SystemExportSink implements ExportSink {
@@ -74,6 +81,27 @@ class SystemExportSink implements ExportSink {
     for (final f in files) {
       await gallery.invokeMethod<void>('save', {'name': f.name, 'mimeType': f.mimeType, 'bytes': f.bytes});
     }
+  }
+
+  @override
+  Future<String?> saveToFiles(List<ExportFile> files) async {
+    if (files.length == 1) {
+      final f = files.single;
+      final ext = f.name.split('.').last;
+      final at = await getSaveLocation(
+        suggestedName: f.name,
+        acceptedTypeGroups: [XTypeGroup(label: ext.toUpperCase(), extensions: [ext], mimeTypes: [f.mimeType])],
+      );
+      if (at == null) return null;
+      await File(at.path).writeAsBytes(f.bytes, flush: true);
+      return at.path;
+    }
+    final dir = await getDirectoryPath(confirmButtonText: '保存到这里');
+    if (dir == null) return null;
+    for (final f in files) {
+      await File(p.join(dir, f.name)).writeAsBytes(f.bytes, flush: true);
+    }
+    return dir;
   }
 }
 

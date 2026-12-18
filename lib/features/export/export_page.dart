@@ -13,6 +13,7 @@ import '../../core/color/palette.dart';
 import '../../core/grid/bead_grid.dart';
 import '../../data/project_store.dart';
 import '../../data/settings_repository.dart';
+import '../../platform/platform_caps.dart';
 import '../../res/tailwind_ext.dart';
 import '../common/format.dart';
 import '../project/project_loader.dart';
@@ -21,8 +22,8 @@ import 'pattern_pdf.dart';
 import 'pattern_image.dart';
 import 'usage_text.dart';
 
-/// F9: print the pattern 1:1, share it as a PDF or images, save the images to the photo library, or
-/// share the usage list.
+/// F9: print the pattern 1:1, share it as a PDF or images, save the images to the photo library (to
+/// files on desktop), or share the usage list. Rows the platform cannot do are left out.
 class ExportPage extends StatelessWidget {
   final int projectId;
 
@@ -76,6 +77,8 @@ class _ExportState extends ConsumerState<_Export> {
     final sheets = planSheets(layout, paper, pitchMm: s.pitchMm, mirrored: _mirrored, skip: _empty).length;
     final nothing = _empty.length == layout.boardIds.length;
     final canExport = !_busy && !nothing;
+    final caps = ref.watch(platformCapsProvider);
+    final share = caps.canShare, files = caps.saveTarget == SaveTarget.files;
     return Scaffold(
       appBar: AppBar(title: '导出'.text.f18.medium.mk),
       body: ListView(children: [
@@ -101,7 +104,8 @@ class _ExportState extends ConsumerState<_Export> {
         if (nothing) container.ph16.pb8.child('图纸是空的，没有可导出的内容'.text.danger.f14.mk),
         _busy ? container.h4.child(const LinearProgressIndicator()) : container.h4.mk,
         _action('export-print', Icons.print_outlined, '打印', canExport, (_) => _print()),
-        _action('export-pdf', Icons.picture_as_pdf_outlined, '分享 PDF', canExport, _sharePdf),
+        if (share) _action('export-pdf', Icons.picture_as_pdf_outlined, '分享 PDF', canExport, _sharePdf),
+        if (files) _action('save-pdf', Icons.save_alt, '保存 PDF 到文件…', canExport, (_) => _savePdf()),
         const Divider(),
         row.ph16.spacing8.children([
           '图片格式'.text.ink.f15.mk,
@@ -114,13 +118,16 @@ class _ExportState extends ConsumerState<_Export> {
               onSelected: _busy ? null : (_) => setState(() => _format = f),
             ),
         ]),
-        _action('export-image', Icons.image_outlined, '分享整张图', canExport, (o) => _shareWhole(o)),
-        _action('save-image', Icons.save_alt, '保存整张图到相册', canExport, (_) => _saveWhole()),
-        _action('export-board-images', Icons.grid_view, '分享每块板', canExport, (o) => _shareBoards(o)),
-        _action('save-board-images', Icons.save_alt, '保存每块板到相册', canExport, (_) => _saveBoards()),
+        if (share) _action('export-image', Icons.image_outlined, '分享整张图', canExport, (o) => _shareWhole(o)),
+        _action('save-image', Icons.save_alt, files ? '保存整张图到文件…' : '保存整张图到相册', canExport,
+            (_) => _saveWhole(files: files)),
+        if (share)
+          _action('export-board-images', Icons.grid_view, '分享每块板', canExport, (o) => _shareBoards(o)),
+        _action('save-board-images', Icons.save_alt, files ? '保存每块板到文件夹…' : '保存每块板到相册', canExport,
+            (_) => _saveBoards(files: files)),
         const Divider(),
         _action('export-copy-usage', Icons.copy_outlined, '复制用量清单', !_busy, (_) => _copyUsage()),
-        _action('export-share-usage', Icons.share_outlined, '分享用量清单', !_busy, _shareUsage),
+        if (share) _action('export-share-usage', Icons.share_outlined, '分享用量清单', !_busy, _shareUsage),
       ]),
     );
   }
@@ -235,18 +242,36 @@ class _ExportState extends ConsumerState<_Export> {
     if (files != null) await _sink.share(files, origin: origin);
   }
 
-  Future<void> _saveWhole() async {
+  /// To the photo library, or with [files] through a save dialog (nothing said when cancelled).
+  Future<void> _saveWhole({required bool files}) async {
     final file = await _wholeImage();
     if (!mounted) return;
-    await _sink.saveToGallery([file]);
-    if (mounted) _say('已保存到相册');
+    if (!files) {
+      await _sink.saveToGallery([file]);
+      if (mounted) _say('已保存到相册');
+      return;
+    }
+    final at = await _sink.saveToFiles([file]);
+    if (at != null && mounted) _say('已保存到 $at');
   }
 
-  Future<void> _saveBoards() async {
-    final files = await _boardImages();
-    if (files == null) return;
-    await _sink.saveToGallery(files);
-    if (mounted) _say('已保存 ${files.length} 张图到相册');
+  Future<void> _saveBoards({required bool files}) async {
+    final images = await _boardImages();
+    if (images == null) return;
+    if (!files) {
+      await _sink.saveToGallery(images);
+      if (mounted) _say('已保存 ${images.length} 张图到相册');
+      return;
+    }
+    final at = await _sink.saveToFiles(images);
+    if (at != null && mounted) _say('已保存 ${images.length} 张图到 $at');
+  }
+
+  Future<void> _savePdf() async {
+    final pdf = await _pdf(_paper ?? _settings.paper);
+    if (!mounted) return;
+    final at = await _sink.saveToFiles([pdf]);
+    if (at != null && mounted) _say('已保存到 $at');
   }
 
   String _pngTitle(String part) => '${_info.name} · $part${_mirrored ? ' · 镜像' : ''}';
