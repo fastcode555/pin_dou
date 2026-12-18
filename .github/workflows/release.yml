@@ -1,13 +1,14 @@
 # Every push to main (or a manual run) builds all platforms and publishes a GitHub Release named after
 # the Beijing time of the build, e.g. 202612181530 (tag v202612181530), with:
-#   pindou-<stamp>-android.apk           signed with the release key from the repository secrets
+#   pindou-<stamp>-android.apk           signed with android/app/pindou-public.jks, or the secrets' key if set
 #   pindou-<stamp>-ios-unsigned.ipa      unsigned: sign it yourself to install
 #   pindou-<stamp>-macos.dmg             unsigned: first launch needs System Settings → Privacy & Security → Open Anyway
 #   pindou-<stamp>-windows-setup.exe
 #   pindou-<stamp>-linux-x64.tar.gz
 # The release goes out once the tests pass, with whichever platforms built; a failed platform shows red in the run.
 #
-# Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
+# Optional secrets (a private signing key): ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+# ANDROID_KEY_PASSWORD. Without them the APK is signed with the committed public key.
 name: Release
 
 on:
@@ -100,10 +101,10 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        # Missing secrets fail the build rather than ship a debug-signed APK that cannot update the last one.
+        # Optional: without these secrets the build signs with the committed android/app/pindou-public.jks.
         run: |
           for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            [ -n "${!v}" ] || { echo "::error::secret ANDROID_$v is not set"; exit 1; }
+            [ -n "${!v}" ] || { echo "No ANDROID_$v secret: signing with the committed public key."; exit 0; }
           done
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           {

@@ -11,3 +11,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Committed on purpose: the shared signing key used when no key.properties is given (see app/build.gradle).
+!app/pindou-public.jks

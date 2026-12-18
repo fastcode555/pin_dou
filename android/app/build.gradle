@@ -5,8 +5,9 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
-// Release signing: android/key.properties (storeFile, storePassword, keyAlias, keyPassword), written by
-// CI from the repository secrets and never committed. Without it release builds use the debug key.
+// Release signing: android/key.properties (storeFile, storePassword, keyAlias, keyPassword) when present,
+// never committed. Otherwise app/pindou-public.jks, committed with its password on purpose: every build,
+// local or CI, gets the same signature, so a new APK installs over the last one without configuring anything.
 def keyProperties = new Properties()
 def keyPropertiesFile = rootProject.file("key.properties")
 if (keyPropertiesFile.exists()) {
@@ -39,19 +40,24 @@ android {
     }
 
     signingConfigs {
-        if (keyPropertiesFile.exists()) {
-            release {
+        release {
+            if (keyPropertiesFile.exists()) {
                 storeFile = file(keyProperties["storeFile"])
                 storePassword = keyProperties["storePassword"]
                 keyAlias = keyProperties["keyAlias"]
                 keyPassword = keyProperties["keyPassword"]
+            } else {
+                storeFile = file("pindou-public.jks")
+                storePassword = "pindou-public"
+                keyAlias = "pindou"
+                keyPassword = "pindou-public"
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = keyPropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig = signingConfigs.release
         }
     }
 }
