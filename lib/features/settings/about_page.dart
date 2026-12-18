@@ -4,8 +4,9 @@ import 'package:flutter_tailwind/flutter_tailwind.dart';
 import '../common/adaptive.dart';
 import '../../res/tailwind_ext.dart';
 
-/// Keep in step with `version:` in pubspec.yaml.
-const appVersion = '0.1.0';
+/// Release builds get the tag's version (`--dart-define=APP_VERSION=1.2.3`); otherwise keep in step
+/// with `version:` in pubspec.yaml.
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});

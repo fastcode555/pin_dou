@@ -54,6 +54,7 @@
 - **五个构建任务**，各自并行：
   - **android**（ubuntu）：把 Secrets 里的 keystore 解码到文件，生成 `key.properties`。`build.gradle` 检测到 `key.properties` 时用发布签名，否则仍用调试签名，本地开发不受影响。
   - **ios**（macos）：`flutter build ios --release --no-codesign`，然后把 `Runner.app` 放进 `Payload/` 压缩成 .ipa。iOS 最低版本从 12 调到 15。
+  - 实现时补充：macOS 最低版本定为 12.0（wakelock_plus 要求 ≥ 10.15，当前 Xcode 只接受 ≥ 12）；Podfile 把所有 Pod 的最低版本统一到 15.0 / 12.0。「关于」页的版本号由 `--dart-define=APP_VERSION` 传入。
   - **macos**（macos）：`flutter build macos --release`，再用系统自带的 `hdiutil` 做成 dmg（里面有 App 和一个指向「应用程序」文件夹的快捷方式），不需要额外工具。
   - **windows**（windows）：`flutter build windows --release`，用 Inno Setup（runner 上自带 `iscc`）根据 `windows/installer.iss` 生成安装程序。安装程序带开始菜单和桌面快捷方式，可以卸载。
   - **linux**（ubuntu）：装好 GTK、ninja、clang 等编译依赖后 `flutter build linux --release`，把 bundle 打成 tar.gz。

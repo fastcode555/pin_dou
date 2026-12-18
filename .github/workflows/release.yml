@@ -1,0 +1,275 @@
+# Builds every platform. Pushing a v* tag (e.g. v1.2.0) also publishes a GitHub Release with:
+#   pindou-<version>-android.apk           signed with the release key from the repository secrets
+#   pindou-<version>-ios-unsigned.ipa      unsigned: sign it yourself to install
+#   pindou-<version>-macos.dmg             unsigned: right-click → Open the first time
+#   pindou-<version>-windows-setup.exe
+#   pindou-<version>-linux-x64.tar.gz
+# Running it by hand (Actions → Release → Run workflow) only uploads the files as workflow artifacts.
+#
+# Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.27.2
+  # flutter_tailwind is a path dependency (../flutter_tailwind); move this when upgrading it.
+  TAILWIND_REF: b7dfcd47a9e16fa86d15dc2eca0beb6df92f49c4
+
+defaults:
+  run:
+    shell: bash
+    working-directory: pin_dou
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pin_dou
+      - id: v
+        # v1.2.3 → 1.2.3; a manual run uses pubspec's version.
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            name="${GITHUB_REF_NAME#v}"
+          else
+            name="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
+          fi
+          [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version '$name' is not x.y.z"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pin_dou
+      - uses: actions/checkout@v4
+        with:
+          repository: fastcode555/flutter_tailwind
+          ref: ${{ env.TAILWIND_REF }}
+          path: flutter_tailwind
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pin_dou
+      - uses: actions/checkout@v4
+        with:
+          repository: fastcode555/flutter_tailwind
+          ref: ${{ env.TAILWIND_REF }}
+          path: flutter_tailwind
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        # Missing secrets fail the build rather than ship a debug-signed APK that cannot update the last one.
+        run: |
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::secret ANDROID_$v is not set"; exit 1; }
+          done
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+      - run: flutter pub get
+      - run: >
+          flutter build apk --release
+          --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+      - run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/pindou-${{ needs.version.outputs.name }}-android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: pin_dou/dist/*
+          if-no-files-found: error
+
+  ios:
+    needs: version
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pin_dou
+      - uses: actions/checkout@v4
+        with:
+          repository: fastcode555/flutter_tailwind
+          ref: ${{ env.TAILWIND_REF }}
+          path: flutter_tailwind
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: >
+          flutter build ios --release --no-codesign
+          --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+      - name: Pack .ipa
+        run: |
+          mkdir -p dist Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry "dist/pindou-${{ needs.version.outputs.name }}-ios-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: pin_dou/dist/*
+          if-no-files-found: error
+
+  macos:
+    needs: version
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pin_dou
+      - uses: actions/checkout@v4
+        with:
+          repository: fastcode555/flutter_tailwind
+          ref: ${{ env.TAILWIND_REF }}
+          path: flutter_tailwind
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: >
+          flutter build macos --release
+          --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+      - run: |
+          mkdir -p dist
+          scripts/make_dmg.sh "build/macos/Build/Products/Release/拼豆图纸.app" \
+            "dist/pindou-${{ needs.version.outputs.name }}-macos.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: pin_dou/dist/*
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pin_dou
+      - uses: actions/checkout@v4
+        with:
+          repository: fastcode555/flutter_tailwind
+          ref: ${{ env.TAILWIND_REF }}
+          path: flutter_tailwind
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: >
+          flutter build windows --release
+          --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+      - name: Installer
+        run: |
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          if [ ! -f "$iscc" ]; then choco install innosetup -y --no-progress; fi
+          "$iscc" "/DAppVersion=${{ needs.version.outputs.name }}" \
+            "/DSourceDir=$(cygpath -w "$PWD/build/windows/x64/runner/Release")" \
+            "/DOutputBase=pindou-${{ needs.version.outputs.name }}-windows-setup" \
+            windows/installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: pin_dou/dist/*
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pin_dou
+      - uses: actions/checkout@v4
+        with:
+          repository: fastcode555/flutter_tailwind
+          ref: ${{ env.TAILWIND_REF }}
+          path: flutter_tailwind
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: >
+          flutter build linux --release
+          --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+      - run: |
+          mkdir -p dist
+          name="pindou-${{ needs.version.outputs.name }}-linux-x64"
+          cp -R build/linux/x64/release/bundle "$name"
+          tar -czf "dist/$name.tar.gz" "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: pin_dou/dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, android, ios, macos, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
