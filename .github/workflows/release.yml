@@ -1,17 +1,18 @@
-# Builds every platform. Pushing a v* tag (e.g. v1.2.0) also publishes a GitHub Release with:
-#   pindou-<version>-android.apk           signed with the release key from the repository secrets
-#   pindou-<version>-ios-unsigned.ipa      unsigned: sign it yourself to install
-#   pindou-<version>-macos.dmg             unsigned: first launch needs System Settings → Privacy & Security → Open Anyway
-#   pindou-<version>-windows-setup.exe
-#   pindou-<version>-linux-x64.tar.gz
-# Running it by hand (Actions → Release → Run workflow) only uploads the files as workflow artifacts.
+# Every push to main (or a manual run) builds all platforms and publishes a GitHub Release named after
+# the Beijing time of the build, e.g. 202612181530 (tag v202612181530), with:
+#   pindou-<stamp>-android.apk           signed with the release key from the repository secrets
+#   pindou-<stamp>-ios-unsigned.ipa      unsigned: sign it yourself to install
+#   pindou-<stamp>-macos.dmg             unsigned: first launch needs System Settings → Privacy & Security → Open Anyway
+#   pindou-<stamp>-windows-setup.exe
+#   pindou-<stamp>-linux-x64.tar.gz
+# The release goes out once the tests pass, with whichever platforms built; a failed platform shows red in the run.
 #
 # Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -31,21 +32,26 @@ jobs:
   version:
     runs-on: ubuntu-latest
     outputs:
+      stamp: ${{ steps.v.outputs.stamp }}
       name: ${{ steps.v.outputs.name }}
     steps:
       - uses: actions/checkout@v4
         with:
           path: pin_dou
       - id: v
-        # v1.2.3 → 1.2.3; a manual run uses pubspec's version.
+        # stamp: Beijing time to the minute, 202612181530 (plus -<run> if that tag already exists), used for the
+        # release, the file names and the About page. name: the same time as 2026.1218.1530, as iOS and Windows
+        # need three numbers of at most 65535 for the app's own version.
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            name="${GITHUB_REF_NAME#v}"
-          else
-            name="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
+          now="$(TZ=Asia/Shanghai date +%Y%m%d%H%M)"
+          stamp="$now"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$stamp" > /dev/null; then
+            stamp="$now-$GITHUB_RUN_NUMBER"
           fi
-          [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version '$name' is not x.y.z"; exit 1; }
+          name="${now:0:4}.$((10#${now:4:4})).$((10#${now:8:4}))"
+          echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Version $stamp ($name)"
 
   test:
     runs-on: ubuntu-latest
@@ -110,10 +116,10 @@ jobs:
       - run: >
           flutter build apk --release
           --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
-          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.stamp }}
       - run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/pindou-${{ needs.version.outputs.name }}-android.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/pindou-${{ needs.version.outputs.stamp }}-android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -141,12 +147,12 @@ jobs:
       - run: >
           flutter build ios --release --no-codesign
           --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
-          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.stamp }}
       - name: Pack .ipa
         run: |
           mkdir -p dist Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qry "dist/pindou-${{ needs.version.outputs.name }}-ios-unsigned.ipa" Payload
+          zip -qry "dist/pindou-${{ needs.version.outputs.stamp }}-ios-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
         with:
           name: ios
@@ -174,11 +180,11 @@ jobs:
       - run: >
           flutter build macos --release
           --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
-          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.stamp }}
       - run: |
           mkdir -p dist
           scripts/make_dmg.sh "build/macos/Build/Products/Release/拼豆图纸.app" \
-            "dist/pindou-${{ needs.version.outputs.name }}-macos.dmg"
+            "dist/pindou-${{ needs.version.outputs.stamp }}-macos.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: macos
@@ -206,7 +212,7 @@ jobs:
       - run: >
           flutter build windows --release
           --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
-          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.stamp }}
       - name: Installer
         env:
           # Git Bash would otherwise rewrite ISCC's /D... switches as POSIX paths.
@@ -220,7 +226,7 @@ jobs:
           if [ ! -f "$iscc" ]; then choco install innosetup -y --no-progress; fi
           "$iscc" "/DAppVersion=${{ needs.version.outputs.name }}" \
             "/DSourceDir=$(cygpath -w "$PWD/build/windows/x64/runner/Release")" \
-            "/DOutputBase=pindou-${{ needs.version.outputs.name }}-windows-setup" \
+            "/DOutputBase=pindou-${{ needs.version.outputs.stamp }}-windows-setup" \
             windows/installer.iss
       - uses: actions/upload-artifact@v4
         with:
@@ -252,10 +258,10 @@ jobs:
       - run: >
           flutter build linux --release
           --build-name ${{ needs.version.outputs.name }} --build-number ${{ github.run_number }}
-          --dart-define=APP_VERSION=${{ needs.version.outputs.name }}
+          --dart-define=APP_VERSION=${{ needs.version.outputs.stamp }}
       - run: |
           mkdir -p dist
-          name="pindou-${{ needs.version.outputs.name }}-linux-x64"
+          name="pindou-${{ needs.version.outputs.stamp }}-linux-x64"
           cp -R build/linux/x64/release/bundle "$name"
           tar -czf "dist/$name.tar.gz" "$name"
       - uses: actions/upload-artifact@v4
@@ -265,8 +271,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, android, ios, macos, windows, linux]
+    # Published once the tests pass, with every platform that built.
+    if: always() && needs.version.result == 'success' && needs.test.result == 'success'
+    needs: [version, test, android, ios, macos, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -275,8 +282,13 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - run: ls -la dist
+        working-directory: .
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ needs.version.outputs.stamp }}
+          name: 拼豆图纸 ${{ needs.version.outputs.stamp }}
+          target_commitish: ${{ github.sha }}
           files: dist/*
           generate_release_notes: true
-          fail_on_unmatched_files: true
+          make_latest: true
