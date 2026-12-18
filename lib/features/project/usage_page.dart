@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
+import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/boards/usage.dart';
 import '../../core/color/palette.dart';
@@ -53,7 +54,7 @@ class _UsageState extends ConsumerState<_Usage> {
     final total = rows.fold(0, (n, r) => n + r.count);
     return Scaffold(
       appBar: AppBar(title: '用量'.text.f18.medium.mk),
-      body: column.crossStretch.children([
+      body: ContentWidth(child: column.crossStretch.children([
         listview.horizontal.h56.ph12.separated8.dataBuilder<String?>(
           [null, ...info.layout.boardIds],
           (context, i, board) => container.center.child(ChoiceChip(
@@ -68,7 +69,7 @@ class _UsageState extends ConsumerState<_Usage> {
         rows.isEmpty
             ? container.expanded.center.child((_board == null ? '图纸里还没有豆子' : '这块板没有豆子').text.inkSub.f14.mk)
             : listview.expanded.dataBuilder(rows, (context, i, usage) => _UsageTile(usage: usage)),
-      ]),
+      ])),
     );
   }
 }

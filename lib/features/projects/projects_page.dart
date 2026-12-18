@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
+import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../data/project_store.dart';
 import '../../data/settings_repository.dart';
@@ -35,7 +36,7 @@ class ProjectsPage extends ConsumerWidget {
                   child: '从一张图片开始'.text.mk,
                 ),
               ]))
-            : gridview.crossAxisCount2.ratio75.p16.crossSpacing12.mainSpacing12
+            : gridview.croAxisCount(projectGridColumns(MediaQuery.sizeOf(context).width)).ratio75.p16.crossSpacing12.mainSpacing12
                 .dataBuilder<ProjectSummary>(
                 list,
                 (context, index, item) => ProjectCard(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
+import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/color/palette.dart';
 import '../../data/settings_repository.dart';
@@ -37,7 +38,7 @@ class _ColorOverridesPageState extends ConsumerState<ColorOverridesPage> {
               icon: const Icon(Icons.add),
               label: '添加修正'.text.mk,
             ),
-      body: column.crossStretch.children([
+      body: ContentWidth(child: column.crossStretch.children([
         container.ph16.pt8.child(PaletteSwitcher(
           selected: paletteId,
           onChanged: (id) => setState(() => _paletteId = id),
@@ -66,7 +67,7 @@ class _ColorOverridesPageState extends ConsumerState<ColorOverridesPage> {
                         ),
                   ),
               ])),
-      ]),
+      ])),
     );
   }
 

@@ -161,3 +161,12 @@ class FakeSubjectSegmenter implements SubjectSegmenter {
     return mask?.call(img);
   }
 }
+
+extension WindowSize on WidgetTester {
+  /// Makes the window [size] logical pixels (at 1:1), as [MediaQuery] reports it; restored after the test.
+  void setWindowSize(Size size) {
+    view.physicalSize = size;
+    view.devicePixelRatio = 1;
+    addTearDown(view.reset);
+  }
+}

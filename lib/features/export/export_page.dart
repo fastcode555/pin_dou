@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
+import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/boards/print_plan.dart';
 import '../../core/boards/print_sheets.dart';
@@ -81,7 +82,7 @@ class _ExportState extends ConsumerState<_Export> {
     final share = caps.canShare, files = caps.saveTarget == SaveTarget.files;
     return Scaffold(
       appBar: AppBar(title: '导出'.text.f18.medium.mk),
-      body: ListView(children: [
+      body: ContentWidth(child: ListView(children: [
         SwitchListTile(
           key: const Key('export-mirror'),
           title: '镜像（左右翻转）'.text.mk,
@@ -128,7 +129,7 @@ class _ExportState extends ConsumerState<_Export> {
         const Divider(),
         _action('export-copy-usage', Icons.copy_outlined, '复制用量清单', !_busy, (_) => _copyUsage()),
         if (share) _action('export-share-usage', Icons.share_outlined, '分享用量清单', !_busy, _shareUsage),
-      ]),
+      ])),
     );
   }
 

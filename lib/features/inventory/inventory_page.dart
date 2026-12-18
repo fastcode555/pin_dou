@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
+import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/color/palette.dart';
 import '../../data/inventory_repository.dart';
@@ -33,7 +34,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
     return Scaffold(
       key: const Key('page-inventory'),
       appBar: AppBar(title: '我的豆子'.text.f18.medium.mk),
-      body: column.crossStretch.children([
+      body: ContentWidth(child: column.crossStretch.children([
         container.ph16.pt8.child(
           PaletteSwitcher(
             selected: paletteId,
@@ -78,7 +79,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
             ),
           ),
         ],
-      ]),
+      ])),
     );
   }
 

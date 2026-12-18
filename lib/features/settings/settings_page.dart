@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
+import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/boards/board_layout.dart';
 import '../../core/boards/print_plan.dart';
@@ -25,7 +26,7 @@ class SettingsPage extends ConsumerWidget {
     return Scaffold(
       key: const Key('page-settings'),
       appBar: AppBar(title: '设置'.text.f18.medium.mk),
-      body: ListView(children: [
+      body: ContentWidth(child: ListView(children: [
         const _Section('默认'),
         _Item('默认色卡', paletteLabel(s.defaultPaletteId), () async {
           final v = await _choose(context, '默认色卡', {for (final id in paletteIds) id: paletteLabel(id)},
@@ -69,7 +70,7 @@ class SettingsPage extends ConsumerWidget {
         _Item('色值修正', '', () => context.go('/settings/overrides')),
         const _Section('其他'),
         _Item('关于', '', () => context.go('/settings/about')),
-      ]),
+      ])),
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
+import '../common/adaptive.dart';
 import '../../res/tailwind_ext.dart';
 
 /// Keep in step with `version:` in pubspec.yaml.
@@ -12,7 +13,7 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: '关于'.text.f18.medium.mk),
-        body: column.crossStart.p20.spacing8.children([
+        body: ContentWidth(child: column.crossStart.p20.spacing8.children([
           '拼豆图纸'.text.ink.f22.bold.mk,
           '版本 $appVersion'.text.inkSub.f14.mk,
           container.h16.mk,
@@ -23,6 +24,6 @@ class AboutPage extends StatelessWidget {
               .inkSub
               .f14
               .mk,
-        ]),
+        ])),
       );
 }

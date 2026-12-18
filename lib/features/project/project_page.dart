@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
+import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/boards/progress.dart';
 import '../../core/color/palette.dart';
@@ -114,7 +115,7 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
           ),
         ],
       ),
-      body: column.crossStretch.children([
+      body: ContentWidth(child: column.crossStretch.children([
         column.crossStart.ph16.pt12.spacing4.children([
           formatBoardSummary(
             board: info.board,
@@ -135,9 +136,9 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
                 onTap: () => context.push('/projects/${info.id}/board/$board'),
               ),
             ),
-      ]),
+      ])),
       bottomNavigationBar: SafeArea(
-        child: row.ph16.pv8.spacing12.children([
+        child: row.ph(barInset(context)).pv8.spacing12.children([
           container.expanded.child(OutlinedButton(
             key: const Key('usage'),
             onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/projects/${info.id}/usage')),

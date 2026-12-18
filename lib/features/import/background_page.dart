@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
+import '../common/adaptive.dart';
 import '../../core/imaging/background.dart';
 import '../../core/imaging/raster.dart';
 import '../../platform/subject_segmenter.dart';
@@ -160,7 +161,7 @@ class _BackgroundPageState extends ConsumerState<BackgroundPage> {
             container.ph16.pt4.child('这台设备不支持自动抠图，可以用去纯色背景和橡皮'.text.inkSub.f12.mk),
         ]),
         bottomNavigationBar: SafeArea(
-          child: container.ph16.pv8.child(
+          child: container.ph(barInset(context)).pv8.child(
             FilledButton(
               key: const Key('bg-next'),
               onPressed: _busy ? null : () => Debouncer.instance.doubleClickCheck(_next),
