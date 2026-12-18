@@ -22,11 +22,13 @@ void main() {
     expect(AppSettings.defaults.pitchMm, 2.6);
     expect(AppSettings.defaults.shrinkPct, 2.5);
     expect(AppSettings.defaults.paper, Paper.a4);
+    expect(AppSettings.defaults.rulerNumbering, RulerNumbering.perBoard);
   });
 
   test('save and reload', () async {
     final s = AppSettings.defaults.copyWith(
-        pitchMm: 2.55, paper: Paper.a3, defaultBoard: BoardType.pegs104, defaultPaletteId: 'mard-291', shrinkPct: 3);
+        pitchMm: 2.55, paper: Paper.a3, defaultBoard: BoardType.pegs104, defaultPaletteId: 'mard-291', shrinkPct: 3,
+        rulerNumbering: RulerNumbering.continuous);
     await repo.save(s);
     expect(await repo.watch().first, s);
   });
@@ -39,6 +41,12 @@ void main() {
     final s = await repo.watch().first;
     expect(s.pitchMm, 2.6);
     expect(s.defaultBoard, BoardType.pegs52);
+  });
+
+  test('unknown numbering falls back to per board', () async {
+    await db.into(db.settingsEntries).insertOnConflictUpdate(
+        SettingsEntriesCompanion.insert(key: 'rulerNumbering', value: 'zigzag'));
+    expect((await repo.watch().first).rulerNumbering, RulerNumbering.perBoard);
   });
 
   test('out of range rejected and old value kept', () async {

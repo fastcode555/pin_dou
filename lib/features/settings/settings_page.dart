@@ -14,6 +14,8 @@ import '../../res/tailwind_ext.dart';
 import '../common/format.dart';
 import '../common/number_dialog.dart';
 
+const _numberingLabels = {RulerNumbering.perBoard: '每块板从 1 开始', RulerNumbering.continuous: '整图连续递增'};
+
 /// F12: defaults, size calibration, palette corrections, about.
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -42,6 +44,10 @@ class SettingsPage extends ConsumerWidget {
           final v = await _choose(
               context, '打印纸张', {for (final p in Paper.values) p: p.name.toUpperCase()}, s.paper);
           if (v != null) await save(s.copyWith(paper: v));
+        }),
+        _Item('整图坐标编号', _numberingLabels[s.rulerNumbering]!, () async {
+          final v = await _choose(context, '整图坐标编号', _numberingLabels, s.rulerNumbering);
+          if (v != null) await save(s.copyWith(rulerNumbering: v));
         }),
         const _Section('尺寸校准'),
         _Item('钉距', '${s.pitchMm.toStringAsFixed(2)} mm', () async {

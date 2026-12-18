@@ -31,6 +31,7 @@ void main() {
     bool mirrored = false,
     String? title,
     bool jpg = false,
+    int numberEvery = 0,
   }) async {
     final (w, h, data) = (await tester.runAsync(() async {
       final image = await renderPatternImage(
@@ -39,6 +40,7 @@ void main() {
           region: region ?? GridRect(0, 0, g.width, g.height),
           cellPx: cellPx,
           mirrored: mirrored,
+          numberEvery: numberEvery,
           title: title);
       final Uint8List bytes;
       try {
@@ -99,6 +101,31 @@ void main() {
     // Between the slots of 100 and 101 there is ruler background.
     expect(at(20 + 100 * 20, 2), rulerArgb);
     expect(at(20 + 99 * 20 + 10, 10), ink);
+  });
+
+  group('numbering per board', () {
+    // 104×2 at 20 px. Slot of column 53: the test font draws glyphs as solid
+    // boxes, so a one-digit "1" leaves the slot's left edge bare while a
+    // two-digit "53" covers it.
+    const slot53 = 20 + 52 * 20;
+
+    testWidgets('restarts from 1 at each board line', (tester) async {
+      final (_, _, at) = await render(tester, BeadGrid(104, 2, 't'), cellPx: 20, numberEvery: 52);
+      expect(at(slot53 + 10, 10), ink, reason: '"1" is drawn');
+      expect(at(slot53 + 2, 10), rulerArgb, reason: 'one digit, not "53"');
+    });
+
+    testWidgets('runs on across boards when off', (tester) async {
+      final (_, _, at) = await render(tester, BeadGrid(104, 2, 't'), cellPx: 20);
+      expect(at(slot53 + 10, 10), ink);
+      expect(at(slot53 + 5, 10), ink, reason: 'two digits: "53"');
+    });
+
+    testWidgets('rows restart too', (tester) async {
+      final (_, _, at) = await render(tester, BeadGrid(2, 104, 't'), cellPx: 20, numberEvery: 52);
+      expect(at(10, slot53 + 10), ink);
+      expect(at(2, slot53 + 10), rulerArgb);
+    });
   });
 
   testWidgets('mirrored image starts from the right', (tester) async {

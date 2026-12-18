@@ -197,7 +197,8 @@ class _ExportState extends ConsumerState<_Export> {
   }
 
   /// One image of [region] in [format], titled with [part].
-  Future<ExportFile> _image(_Format format, GridRect region, int cellPx, String part, {int boardEvery = 0}) async {
+  Future<ExportFile> _image(_Format format, GridRect region, int cellPx, String part,
+      {int boardEvery = 0, int numberEvery = 0}) async {
     final image = await renderPatternImage(
       grid: _grid,
       palette: widget.palette,
@@ -205,6 +206,7 @@ class _ExportState extends ConsumerState<_Export> {
       cellPx: cellPx,
       mirrored: _mirrored,
       boardEvery: boardEvery,
+      numberEvery: numberEvery,
       title: _pngTitle(part),
     );
     try {
@@ -218,7 +220,8 @@ class _ExportState extends ConsumerState<_Export> {
   Future<ExportFile> _wholeImage() {
     final g = _grid;
     return _image(_format, GridRect(0, 0, g.width, g.height), wholePatternCellPx(g.width, g.height), '全图',
-        boardEvery: _info.board.pegs);
+        boardEvery: _info.board.pegs,
+        numberEvery: _settings.rulerNumbering == RulerNumbering.perBoard ? _info.board.pegs : 0);
   }
 
   /// One image per non-empty board; null when the page went away meanwhile.

@@ -26,6 +26,13 @@ void main() {
     await settle(t);
   }
 
+  /// Settings → 色值修正, scrolled into view first.
+  Future<void> openOverrides(WidgetTester t) async {
+    await t.scrollUntilVisible(find.text('色值修正'), 100,
+        scrollable: find.descendant(of: find.byKey(const Key('page-settings')), matching: find.byType(Scrollable)));
+    await tap(t, find.text('色值修正'));
+  }
+
   Future<void> tearDownApp(WidgetTester t) async {
     await t.pumpWidget(const SizedBox());
     await t.runAsync(env.dispose);
@@ -35,7 +42,7 @@ void main() {
     await t.pumpWidget(env.app());
     await settle(t);
     await tap(t, find.descendant(of: find.byType(NavigationBar), matching: find.text('设置')));
-    await tap(t, find.text('色值修正'));
+    await openOverrides(t);
     expect(find.text('还没有修正过的色号'), findsOneWidget);
 
     await tap(t, find.text('添加修正'));
@@ -67,7 +74,7 @@ void main() {
     await t.pumpWidget(env.app());
     await settle(t);
     await tap(t, find.descendant(of: find.byType(NavigationBar), matching: find.text('设置')));
-    await tap(t, find.text('色值修正'));
+    await openOverrides(t);
     expect(find.text('A1'), findsNothing);
     await tap(t, find.text('MARD 291'));
     expect(find.text('A1'), findsOneWidget);

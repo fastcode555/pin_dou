@@ -52,7 +52,8 @@ String patternSummary(int width, int height, List<UsageRow> rows) {
 /// below and row numbers left and right (counted from 1 within the region),
 /// each bead's code from 18 px per cell, and under it a legend: the
 /// [patternSummary] line and one chip per color, most used first.
-/// [boardEvery] > 0 draws board lines every that many cells; [mirrored] flips
+/// [boardEvery] > 0 draws board lines every that many cells; [numberEvery] > 0
+/// starts the numbers from 1 again every that many cells; [mirrored] flips
 /// the cells left to right (the numbers still run left to right).
 /// The caller disposes the image.
 Future<ui.Image> renderPatternImage({
@@ -62,6 +63,7 @@ Future<ui.Image> renderPatternImage({
   required int cellPx,
   bool mirrored = false,
   int boardEvery = 0,
+  int numberEvery = 0,
   String? title,
 }) async {
   final top = title == null ? 0 : _titlePx;
@@ -89,7 +91,7 @@ Future<ui.Image> renderPatternImage({
     tp.paint(canvas, Offset(left, (_titlePx - tp.height) / 2));
     tp.dispose();
   }
-  _paintRulers(canvas, region, c, top.toDouble(), width.toDouble());
+  _paintRulers(canvas, region, c, top.toDouble(), width.toDouble(), numberEvery);
   canvas.drawImageRect(
     cells,
     Rect.fromLTWH(0, 0, region.width.toDouble(), region.height.toDouble()),
@@ -161,8 +163,9 @@ Future<Uint8List> encodeJpgRgba(Uint8List rgba, int width, int height, {int qual
     });
 
 /// The number bands around the grid: column numbers above and below, row
-/// numbers left and right, each centered in its cell-sized slot.
-void _paintRulers(Canvas canvas, GridRect region, double c, double top, double width) {
+/// numbers left and right, each centered in its cell-sized slot; from 1 again
+/// every [every] cells when [every] > 0.
+void _paintRulers(Canvas canvas, GridRect region, double c, double top, double width, int every) {
   final band = Paint()..color = const Color(rulerArgb);
   final bottom = top + (region.height + 1) * c, sideHeight = (region.height + 2) * c;
   canvas
@@ -172,7 +175,9 @@ void _paintRulers(Canvas canvas, GridRect region, double c, double top, double w
     ..drawRect(Rect.fromLTWH(width - c, top, c, sideHeight), band);
 
   // One size for every number, so that the widest fits its slot.
-  final digits = math.max(region.width, region.height).toString().length;
+  int label(int i) => every > 0 ? i % every + 1 : i + 1;
+  int largest(int count) => every > 0 ? math.min(count, every) : count;
+  final digits = math.max(largest(region.width), largest(region.height)).toString().length;
   final style = TextStyle(fontSize: math.min(c * 0.5, c * 0.9 / digits), height: 1, color: Colours.ink);
   void number(int n, double x, double y) {
     final tp = TextPainter(text: TextSpan(text: '$n', style: style), textDirection: TextDirection.ltr)..layout();
@@ -182,13 +187,13 @@ void _paintRulers(Canvas canvas, GridRect region, double c, double top, double w
 
   for (var i = 0; i < region.width; i++) {
     final x = c + i * c;
-    number(i + 1, x, top);
-    number(i + 1, x, bottom);
+    number(label(i), x, top);
+    number(label(i), x, bottom);
   }
   for (var i = 0; i < region.height; i++) {
     final y = top + c + i * c;
-    number(i + 1, 0, y);
-    number(i + 1, width - c, y);
+    number(label(i), 0, y);
+    number(label(i), width - c, y);
   }
 }
 

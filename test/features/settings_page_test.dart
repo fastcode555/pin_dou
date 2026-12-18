@@ -107,6 +107,18 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('whole-image numbering restarts per board by default and can run on', (t) async {
+    await openSettings(t);
+    expect(find.text('整图坐标编号'), findsOneWidget);
+    expect(find.text('每块板从 1 开始'), findsOneWidget);
+
+    await tap(t, find.text('每块板从 1 开始'));
+    await tap(t, find.text('整图连续递增'));
+    expect(find.text('整图连续递增'), findsOneWidget);
+    expect((await stored(t)).rulerNumbering, RulerNumbering.continuous);
+    await tearDownApp(t);
+  });
+
   testWidgets('about page shows license notice', (t) async {
     await openSettings(t);
     await t.scrollUntilVisible(find.text('关于'), 100,

@@ -11,6 +11,8 @@ import 'package:pin_dou/core/boards/board_layout.dart';
 import 'package:pin_dou/core/boards/print_plan.dart';
 import 'package:pin_dou/core/color/palette.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
+import 'package:pin_dou/data/settings_repository.dart';
+import 'package:pin_dou/features/export/pattern_image.dart';
 import 'package:pin_dou/platform/platform_caps.dart';
 
 import '../../helpers/app_harness.dart';
@@ -128,6 +130,36 @@ void main() {
     expect(file.mimeType, 'image/png');
     expect(ascii.decode(file.bytes.sublist(1, 4)), 'PNG');
     await tearDownApp(t);
+  });
+
+  group('whole-image numbering', () {
+    // Two 52-peg boards, 104×52, drawn at 40 px a cell under a 48 px title.
+    // Column 53's slot: the test font draws glyphs as solid boxes, so "1"
+    // (18 px, from x+11) leaves x+9 bare while "53" (2×12 px, from x+8) covers it.
+    Future<int> slot53Pixel(WidgetTester t) async {
+      await openExport(t, await seed(t, cols: 2));
+      await export(t, 'export-image', () => env.exports.shared.isNotEmpty);
+      final bytes = env.exports.shared.single.single.bytes;
+      return (await t.runAsync(() async {
+        final image = await decodeImageFromList(bytes);
+        final data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        final i = ((48 + 20) * image.width + 40 + 52 * 40 + 9) * 4;
+        image.dispose();
+        return data.getUint8(i + 3) << 24 | data.getUint8(i) << 16 | data.getUint8(i + 1) << 8 | data.getUint8(i + 2);
+      }))!;
+    }
+
+    testWidgets('restarts from 1 on each board by default', (t) async {
+      expect(await slot53Pixel(t), rulerArgb);
+      await tearDownApp(t);
+    });
+
+    testWidgets('runs on when the setting says so', (t) async {
+      await t.runAsync(() => SettingsRepository(env.db)
+          .save(AppSettings.defaults.copyWith(rulerNumbering: RulerNumbering.continuous)));
+      expect(await slot53Pixel(t), isNot(rulerArgb));
+      await tearDownApp(t);
+    });
   });
 
   testWidgets('with JPG picked the whole pattern is shared as one JPG', (t) async {
