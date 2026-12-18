@@ -105,6 +105,21 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('majority and comic switches; the strength slider shows only while comic is on', (t) async {
+    await openGenerate(t);
+    expect(find.byKey(const Key('slider-comicStrength')), findsNothing);
+    await tap(t, find.widgetWithText(SwitchListTile, '每格取多数色'));
+    expect(draft(t)!.params.majority, isTrue);
+    await tap(t, find.widgetWithText(SwitchListTile, '漫画线条'));
+    expect(draft(t)!.params.comic, isTrue);
+    expect(find.byKey(const Key('slider-comicStrength')), findsOneWidget);
+    await t.drag(find.byKey(const Key('slider-comicStrength')), const Offset(200, 0));
+    await settle(t);
+    expect(draft(t)!.params.comicStrength, greaterThan(50));
+    expect(find.textContaining('种颜色'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
   testWidgets('only-owned with empty inventory warns and stays off', (t) async {
     await openGenerate(t);
     await tap(t, find.widgetWithText(SwitchListTile, '只用我有的颜色'));

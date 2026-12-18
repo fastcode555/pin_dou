@@ -9,7 +9,7 @@ void main() {
   test('params round trip for every preset (through a JSON string)', () {
     for (final p in Preset.values) {
       final x = ProcessParams.forPreset(p)
-          .copyWith(colorCount: 33, dither: true, outlineColorIndex: 7);
+          .copyWith(colorCount: 33, dither: true, outlineColorIndex: 7, majority: true, comic: true, comicStrength: 80);
       final decoded = jsonDecode(jsonEncode(paramsToJson(x))) as Map<String, Object?>;
       expect(paramsFromJson(decoded), x);
     }
@@ -22,6 +22,13 @@ void main() {
 
   test('missing fields fall back to preset defaults', () {
     expect(paramsFromJson({'preset': 'pet'}), ProcessParams.forPreset(Preset.pet));
+  });
+
+  test('older data without the comic and majority fields gets them off, strength 50', () {
+    final p = paramsFromJson({'preset': 'cartoon', 'colorCount': 12});
+    expect(p.majority, isFalse);
+    expect(p.comic, isFalse);
+    expect(p.comicStrength, 50);
   });
 
   test('unknown enum throws', () {

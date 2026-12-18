@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pin_dou/core/color/lab.dart';
 import 'package:pin_dou/core/color/palette.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
+import 'package:pin_dou/core/imaging/cells.dart';
 import 'package:pin_dou/core/imaging/outline.dart';
 
 final palette = Palette.fromJson({
@@ -53,5 +57,27 @@ void main() {
   test('outline of empty grid is empty', () {
     final g = grid(2, 2, [0, 0, 0, 0]);
     expect(addOutline(g, palette).cells, g.cells);
+  });
+
+  group('inkLines', () {
+    final dark = rgbToLab(0x20, 0x20, 0x20), light = rgbToLab(0xF0, 0xE0, 0xD0);
+
+    test('a dark line takes the darkest used color, empty cells stay empty', () {
+      final g = grid(4, 1, [1, 3, 0, 1]);
+      final cells = CellSamples(4, 1, [dark, light, null, light], Uint8List.fromList([1, 0, 1, 0]));
+      expect(inkLines(g, g, cells, palette, inkLightness: 40).cells, [3, 3, 0, 1]);
+    });
+
+    test('a lighter line keeps its color from before cleanup', () {
+      final cleaned = grid(3, 1, [1, 1, 1]), quantized = grid(3, 1, [1, 3, 1]);
+      final cells = CellSamples(3, 1, [light, rgbToLab(0x80, 0x80, 0x80), light], Uint8List.fromList([0, 1, 0]));
+      expect(inkLines(cleaned, quantized, cells, palette, inkLightness: 40).cells, [1, 3, 1]);
+    });
+
+    test('the given color wins over the darkest used one', () {
+      final g = grid(2, 1, [1, 1]);
+      final cells = CellSamples(2, 1, [dark, light], Uint8List.fromList([1, 0]));
+      expect(inkLines(g, g, cells, palette, inkLightness: 40, colorIndex: 1).cells, [2, 1]);
+    });
   });
 }

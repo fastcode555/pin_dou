@@ -7,6 +7,7 @@ import 'bilateral.dart';
 import 'cells.dart';
 import 'cleanup.dart';
 import 'compose.dart';
+import 'lines.dart';
 import 'outline.dart';
 import 'params.dart';
 import 'quantize.dart';
@@ -47,6 +48,8 @@ class _PreKey {
   final int w, h;
   final Smoothing smoothing;
   final int contrast, saturation, brightness;
+  final bool majority, comic;
+  final int comicStrength;
 
   _PreKey(PipelineInput i)
       : source = i.source,
@@ -56,7 +59,10 @@ class _PreKey {
         smoothing = i.params.smoothing,
         contrast = i.params.contrast,
         saturation = i.params.saturation,
-        brightness = i.params.brightness;
+        brightness = i.params.brightness,
+        majority = i.params.majority,
+        comic = i.params.comic,
+        comicStrength = i.params.comicStrength;
 
   bool matches(_PreKey o) =>
       identical(source, o.source) &&
@@ -66,7 +72,10 @@ class _PreKey {
       smoothing == o.smoothing &&
       contrast == o.contrast &&
       saturation == o.saturation &&
-      brightness == o.brightness;
+      brightness == o.brightness &&
+      majority == o.majority &&
+      comic == o.comic &&
+      comicStrength == o.comicStrength;
 }
 
 /// Image → bead pattern (design §7.1). Caches the most recent preprocessing
@@ -110,7 +119,9 @@ class Pipeline {
           saturation: params.saturation,
           brightness: params.brightness);
       work = bilateralFilter(work, params.smoothing);
-      cells = sampleCells(work, w, h);
+      final lines = params.comic ? darkLineMask(work, radius: k, strength: params.comicStrength) : null;
+      cells = sampleCells(work, w, h,
+          majority: params.majority, lineMask: lines, lineCoverage: lineCoverage(params.comicStrength));
       _cells = cells;
       _key = key;
       _preprocessRuns++;
@@ -119,7 +130,12 @@ class Pipeline {
     var grid = quantize(cells, input.palette,
         colorCount: params.colorCount, allowed: allowed, dither: params.dither);
     // Dithering scatters single beads on purpose; cleaning them would undo it.
+    final quantized = grid;
     if (!params.dither) grid = removeOrphans(grid, params.orphanThreshold, palette: input.palette);
+    if (cells.lines != null) {
+      grid = inkLines(grid, quantized, cells, input.palette,
+          inkLightness: inkLightness(params.comicStrength), colorIndex: params.outlineColorIndex);
+    }
     if (params.outline) {
       grid = addOutline(grid, input.palette, colorIndex: params.outlineColorIndex);
     }

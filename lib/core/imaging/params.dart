@@ -15,6 +15,15 @@ class ProcessParams {
   final int orphanThreshold;
   final bool onlyOwned;
 
+  /// Each cell takes the color of its larger pixel group instead of the mean.
+  final bool majority;
+
+  /// Thicken the dark lines already in the picture (eyes, mouth, contours).
+  final bool comic;
+
+  /// 0–100: how faint and thin a line may be and still be kept.
+  final int comicStrength;
+
   const ProcessParams({
     required this.preset,
     required this.colorCount,
@@ -27,6 +36,9 @@ class ProcessParams {
     this.outlineColorIndex,
     required this.orphanThreshold,
     this.onlyOwned = false,
+    this.majority = false,
+    this.comic = false,
+    this.comicStrength = 50,
   });
 
   /// Initial values from design §7.3.
@@ -77,6 +89,9 @@ class ProcessParams {
     int? outlineColorIndex,
     int? orphanThreshold,
     bool? onlyOwned,
+    bool? majority,
+    bool? comic,
+    int? comicStrength,
   }) =>
       ProcessParams(
         preset: preset ?? this.preset,
@@ -90,6 +105,9 @@ class ProcessParams {
         outlineColorIndex: outlineColorIndex ?? this.outlineColorIndex,
         orphanThreshold: orphanThreshold ?? this.orphanThreshold,
         onlyOwned: onlyOwned ?? this.onlyOwned,
+        majority: majority ?? this.majority,
+        comic: comic ?? this.comic,
+        comicStrength: comicStrength ?? this.comicStrength,
       );
 
   @override
@@ -105,10 +123,13 @@ class ProcessParams {
       other.outline == outline &&
       other.outlineColorIndex == outlineColorIndex &&
       other.orphanThreshold == orphanThreshold &&
-      other.onlyOwned == onlyOwned;
+      other.onlyOwned == onlyOwned &&
+      other.majority == majority &&
+      other.comic == comic &&
+      other.comicStrength == comicStrength;
 
   @override
   int get hashCode => Object.hash(preset, colorCount, smoothing, contrast,
       saturation, brightness, dither, outline, outlineColorIndex,
-      orphanThreshold, onlyOwned);
+      orphanThreshold, onlyOwned, majority, comic, comicStrength);
 }

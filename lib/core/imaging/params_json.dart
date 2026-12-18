@@ -22,6 +22,9 @@ Map<String, Object?> paramsToJson(ProcessParams p) => {
       'outlineColorIndex': p.outlineColorIndex,
       'orphanThreshold': p.orphanThreshold,
       'onlyOwned': p.onlyOwned,
+      'majority': p.majority,
+      'comic': p.comic,
+      'comicStrength': p.comicStrength,
     };
 
 /// Missing fields take the preset's defaults, so older saved data still loads.
@@ -42,6 +45,9 @@ ProcessParams paramsFromJson(Map<String, Object?> j) {
     outlineColorIndex: (j['outlineColorIndex'] as num?)?.toInt(),
     orphanThreshold: intOr('orphanThreshold', d.orphanThreshold),
     onlyOwned: boolOr('onlyOwned', d.onlyOwned),
+    majority: boolOr('majority', d.majority),
+    comic: boolOr('comic', d.comic),
+    comicStrength: intOr('comicStrength', d.comicStrength),
   );
 }
 

@@ -135,4 +135,41 @@ void main() {
     expect(workScaleFor(312, 52), 4);
     expect(workScaleFor(13, 13), 4);
   });
+
+  group('comic lines', () {
+    // 416x416 skin tone with a 2-px dark line at x = 200..201: after the 4x work
+    // scale it is 1 px of a 4-px cell (column 25 of 52).
+    const skin = [245, 214, 180, 255], ink = [30, 20, 20, 255];
+    final src = img(416, 416, [
+      for (var y = 0; y < 416; y++)
+        for (var x = 0; x < 416; x++) x == 200 || x == 201 ? ink : skin,
+    ]);
+    double lAt(grid, int x, int y) => mard.colors[grid.cells[y * 52 + x] - 1].lab.l;
+
+    test('off: the thin line fades into a light color', () {
+      final g = Pipeline().run(input(src, cartoon, w: 52, h: 52));
+      expect(lAt(g, 25, 26), greaterThan(40));
+    });
+
+    test('on: the thin line becomes the darkest color, nothing else does', () {
+      final g = Pipeline().run(input(src, cartoon.copyWith(comic: true), w: 52, h: 52));
+      for (var y = 0; y < 52; y++) {
+        expect(lAt(g, 25, y), lessThan(30), reason: 'row $y');
+      }
+      var dark = 0;
+      for (final c in g.cells) {
+        if (mard.colors[c - 1].lab.l < 30) dark++;
+      }
+      expect(dark, 52);
+    });
+
+    test('comic settings are part of the preprocessing cache', () {
+      final p = Pipeline();
+      p.run(input(testPicture(), cartoon));
+      p.run(input(testPicture(), cartoon.copyWith(comic: true)));
+      p.run(input(testPicture(), cartoon.copyWith(comic: true, comicStrength: 80)));
+      p.run(input(testPicture(), cartoon.copyWith(comic: true, comicStrength: 80, majority: true)));
+      expect(p.preprocessRuns, 4);
+    });
+  });
 }

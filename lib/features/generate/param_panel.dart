@@ -83,6 +83,21 @@ class ParamPanel extends StatelessWidget {
       ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
+        title: '漫画线条'.text.ink.f15.mk,
+        subtitle: '加深眼睛、嘴等图里已有的深色线'.text.inkSub.f12.mk,
+        value: p.comic,
+        onChanged: (v) => _set(p.copyWith(comic: v)),
+      ),
+      if (p.comic) _slider('线条强度', 'comicStrength', p.comicStrength, 0, 100, (v) => p.copyWith(comicStrength: v)),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: '每格取多数色'.text.ink.f15.mk,
+        subtitle: '边缘更干净，适合卡通图；照片可能偏色'.text.inkSub.f12.mk,
+        value: p.majority,
+        onChanged: (v) => _set(p.copyWith(majority: v)),
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
         title: '孤豆清理'.text.ink.f15.mk,
         subtitle: p.dither ? '抖动时不做孤豆清理'.text.inkSub.f12.mk : null,
         value: !p.dither && p.orphanThreshold >= 2,
