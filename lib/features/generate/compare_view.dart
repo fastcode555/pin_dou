@@ -14,11 +14,16 @@ class CompareView extends StatefulWidget {
   final int srcH;
   final Composition composition;
 
-  /// One pixel per cell, [gridW] × [gridH].
+  /// The pattern drawn as beads, [gridW] × [gridH] cells of equal size.
   final ui.Image? pattern;
   final int gridW;
   final int gridH;
   final double maxHeight;
+
+  /// How a newly arrived [pattern] appears: rows popping out from the top
+  /// (600 ms) when true, a 150 ms fade when false; at once when animations
+  /// are disabled.
+  final bool reveal;
 
   const CompareView({
     super.key,
@@ -30,14 +35,41 @@ class CompareView extends StatefulWidget {
     required this.gridW,
     required this.gridH,
     this.maxHeight = 320,
+    this.reveal = false,
   });
 
   @override
   State<CompareView> createState() => _CompareViewState();
 }
 
-class _CompareViewState extends State<CompareView> {
+class _CompareViewState extends State<CompareView> with SingleTickerProviderStateMixin {
+  static const _revealTime = Duration(milliseconds: 600);
+  static const _fadeTime = Duration(milliseconds: 150);
+
   double _split = 0.5;
+
+  /// 0..1 through the current entrance; 1 when nothing is running.
+  late final AnimationController _entrance = AnimationController(vsync: this, value: 1);
+  bool _revealing = false;
+
+  @override
+  void didUpdateWidget(CompareView old) {
+    super.didUpdateWidget(old);
+    if (widget.pattern == null || widget.pattern == old.pattern) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _entrance.value = 1;
+      return;
+    }
+    _revealing = widget.reveal;
+    _entrance.duration = _revealing ? _revealTime : _fadeTime;
+    _entrance.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
@@ -53,7 +85,9 @@ class _CompareViewState extends State<CompareView> {
           onHorizontalDragStart: (d) => moveTo(d.localPosition),
           onHorizontalDragUpdate: (d) => moveTo(d.localPosition),
           onTapUp: (d) => moveTo(d.localPosition),
-          child: CustomPaint(
+          child: AnimatedBuilder(
+            animation: _entrance,
+            builder: (context, _) => CustomPaint(
             size: Size(w, h),
             painter: _ComparePainter(
               original: widget.original,
@@ -65,8 +99,10 @@ class _CompareViewState extends State<CompareView> {
               gridH: widget.gridH,
               split: _split,
               labelStyle: ts.f11.white.mk,
+              entrance: _entrance.value,
+              revealing: _revealing,
             ),
-          ),
+          )),
         ));
       });
 }
@@ -82,6 +118,10 @@ class _ComparePainter extends CustomPainter {
   final double split;
   final TextStyle labelStyle;
 
+  /// 0..1 through the pattern's entrance: rows popping out when [revealing], else a fade.
+  final double entrance;
+  final bool revealing;
+
   _ComparePainter({
     required this.original,
     required this.srcW,
@@ -92,6 +132,8 @@ class _ComparePainter extends CustomPainter {
     required this.gridH,
     required this.split,
     required this.labelStyle,
+    required this.entrance,
+    required this.revealing,
   });
 
   @override
@@ -121,12 +163,7 @@ class _ComparePainter extends CustomPainter {
     if (pat != null) {
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(x, 0, size.width, size.height));
-      canvas.drawImageRect(
-        pat,
-        Rect.fromLTWH(0, 0, pat.width.toDouble(), pat.height.toDouble()),
-        frame,
-        Paint()..filterQuality = FilterQuality.none,
-      );
+      _paintPattern(canvas, pat, frame);
       canvas.restore();
     }
 
@@ -158,6 +195,37 @@ class _ComparePainter extends CustomPainter {
     canvas.restore();
   }
 
+  /// Rows (in groups of 8 above 120 rows) start one after another and each
+  /// grows from its middle line to full height, so the pattern rolls out
+  /// from the top.
+  void _paintPattern(Canvas canvas, ui.Image pat, Rect frame) {
+    final paint = Paint()..filterQuality = FilterQuality.medium;
+    final whole = Rect.fromLTWH(0, 0, pat.width.toDouble(), pat.height.toDouble());
+    if (entrance >= 1) {
+      canvas.drawImageRect(pat, whole, frame, paint);
+      return;
+    }
+    if (!revealing) {
+      canvas.drawImageRect(pat, whole, frame, paint..color = Color.fromRGBO(0, 0, 0, entrance));
+      return;
+    }
+    final per = gridH > 120 ? 8 : 1;
+    final units = (gridH / per).ceil();
+    // Each unit takes the last 30 % of its own window; starts are spread over the first 70 %.
+    const span = 0.3;
+    for (var i = 0; i < units; i++) {
+      final start = units == 1 ? 0.0 : i / (units - 1) * (1 - span);
+      final local = ((entrance - start) / span).clamp(0.0, 1.0);
+      if (local <= 0) break;
+      final scale = Curves.easeOutBack.transform(local);
+      final r0 = i * per, r1 = (r0 + per).clamp(0, gridH);
+      final src = Rect.fromLTRB(0, whole.height * r0 / gridH, whole.width, whole.height * r1 / gridH);
+      final top = frame.height * r0 / gridH, bottom = frame.height * r1 / gridH;
+      final mid = (top + bottom) / 2, half = (bottom - top) / 2 * scale;
+      canvas.drawImageRect(pat, src, Rect.fromLTRB(frame.left, mid - half, frame.right, mid + half), paint);
+    }
+  }
+
   void _label(Canvas canvas, String text, Size size, {required bool alignRight}) {
     final tp = TextPainter(
       text: TextSpan(text: text, style: labelStyle),
@@ -179,6 +247,8 @@ class _ComparePainter extends CustomPainter {
       old.pattern != pattern ||
       old.composition != composition ||
       old.split != split ||
+      old.entrance != entrance ||
+      old.revealing != revealing ||
       old.gridW != gridW ||
       old.gridH != gridH ||
       old.srcW != srcW ||

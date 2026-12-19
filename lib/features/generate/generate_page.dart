@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -10,11 +11,11 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../core/color/palette.dart';
 import '../../core/grid/bead_grid.dart';
-import '../../core/grid/grid_raster.dart';
 import '../../core/imaging/generation.dart';
 import '../../core/imaging/raster.dart';
 import '../../data/inventory_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/candy/bead_art.dart';
 import '../common/candy/candy_button.dart';
 import '../common/adaptive.dart';
 import '../common/format.dart';
@@ -54,6 +55,9 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
   ui.Image? _original;
   BeadGrid? _patternFor;
   ui.Image? _pattern;
+
+  /// Whether [_pattern] is the first result, which [CompareView] reveals.
+  bool _reveal = false;
 
   /// The request [_pattern] was generated from.
   GenerateRequest? _patternRequest;
@@ -140,12 +144,15 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
     final g = st.grid, r = st.gridRequest;
     if (g == null || r == null || identical(g, _patternFor)) return;
     _patternFor = g;
-    rgbaToUiImage(gridToRaster(g, r.palette)).then((img) {
+    final cellPx = math.max(4, math.min(24, 960 ~/ math.max(g.width, g.height)));
+    renderBeadImage(g, r.palette, cellPx: cellPx).then((img) {
       if (!mounted || !identical(g, _patternFor)) {
         img.dispose();
         return;
       }
       setState(() {
+        // Only the first result rolls out row by row; later ones fade in.
+        _reveal = _pattern == null;
         _pattern?.dispose();
         _pattern = img;
         _patternRequest = r;
@@ -189,6 +196,7 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
           gridW: shown?.gridWidth ?? layout.gridWidth,
           gridH: shown?.gridHeight ?? layout.gridHeight,
           maxHeight: maxHeight,
+          reveal: _reveal,
         );
     final progress = st.busy ? container.h2.child(const LinearProgressIndicator(minHeight: 2)) : container.h2.mk;
     final status = _status(st, paletteAsync, nothingOwned: nothingOwned);

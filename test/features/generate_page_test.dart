@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
@@ -14,6 +16,7 @@ import 'package:pin_dou/core/imaging/generation.dart';
 import 'package:pin_dou/features/common/format.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
+import 'package:pin_dou/features/generate/compare_view.dart';
 import 'package:pin_dou/features/generate/generate_page.dart';
 
 import 'package:pin_dou/features/common/candy/candy_button.dart';
@@ -102,6 +105,32 @@ void main() {
     expect(find.ancestor(of: find.text('轮廓'), matching: find.byType(CandyCard)), findsOneWidget);
     expect(find.ancestor(of: find.text('强'), matching: find.byType(ChoiceChip)), findsOneWidget);
     expect(find.widgetWithText(CandyButton, '保存'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('the pattern side shows beads, revealed the first time and faded after', (t) async {
+    await openGenerate(t);
+    var view = t.widget<CompareView>(find.byKey(const Key('compare-view')));
+    // One 52-peg board: 52×52 cells at 960 ~/ 52 = 18 px a cell.
+    expect(view.pattern!.width, 52 * 18);
+    expect(view.reveal, isTrue);
+    final (corner, middle) = (await t.runAsync(() async {
+      final bytes = (await view.pattern!.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+      int at(int x, int y) => bytes.getUint32((y * view.pattern!.width + x) * 4);
+      return (at(0, 0), at(9, 9));
+    }))!;
+    expect(corner, 0xFFFFFFFF, reason: 'card white between beads');
+    expect(middle, isNot(corner));
+    expect(saveButton(t).onPressed, isNotNull, reason: 'usable while the pattern appears');
+
+    final first = view.pattern;
+    await tap(t, find.text('卡通'));
+    for (var i = 0; i < 10 && identical(view.pattern, first); i++) {
+      await settle(t);
+      view = t.widget<CompareView>(find.byKey(const Key('compare-view')));
+    }
+    expect(view.pattern, isNot(same(first)));
+    expect(view.reveal, isFalse);
     await tearDownApp(t);
   });
 
