@@ -31,7 +31,10 @@ class TestEnv {
   /// What the platform can do; a phone's unless given.
   final PlatformCaps caps;
 
-  TestEnv({this.importer, this.generatorOverride, PlatformCaps? caps})
+  /// Replaces the work started after the first frame; none unless given.
+  final Future<void> Function()? startupTasks;
+
+  TestEnv({this.importer, this.generatorOverride, PlatformCaps? caps, this.startupTasks})
       : caps = caps ?? PlatformCaps.of(TargetPlatform.android) {
     // rootBundle caches asset futures globally; one created in an earlier test's fake-async
     // zone never completes in the next test.
@@ -67,6 +70,7 @@ class TestEnv {
         exportSinkProvider.overrideWithValue(exports),
         subjectSegmenterProvider.overrideWithValue(segmenter),
         platformCapsProvider.overrideWithValue(caps),
+        startupTasksProvider.overrideWithValue(startupTasks ?? () async {}),
         if (importer != null) imageImporterProvider.overrideWithValue(importer!),
       ];
 

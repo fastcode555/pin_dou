@@ -6,12 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/color/palette.dart';
 import '../core/grid/bead_grid.dart';
 import '../core/imaging/generation.dart';
+import '../data/app_flags.dart';
 import '../data/color_override_repository.dart';
 import '../data/db/app_database.dart';
 import '../data/inventory_repository.dart';
 import '../data/palette_repository.dart';
 import '../data/project_store.dart';
 import '../data/settings_repository.dart';
+import '../features/common/thumbnail_migration.dart';
 import '../features/generate/isolate_generator.dart';
 
 /// App documents directory; overridden in main() and in tests.
@@ -87,3 +89,15 @@ final gridGeneratorProvider = Provider.autoDispose<GridGenerator>((ref) {
   ref.onDispose(g.dispose);
   return g;
 });
+
+final appFlagsProvider = Provider<AppFlags>((ref) => AppFlags(ref.watch(appDatabaseProvider)));
+
+/// Work started once after the first frame: redrawing old thumbnails as beads.
+/// Tests override it with a no-op.
+final startupTasksProvider = Provider<Future<void> Function()>((ref) => () async {
+      await migrateThumbnails(
+        store: ref.read(projectStoreProvider),
+        palette: (id) => ref.read(paletteProvider(id).future),
+        flags: ref.read(appFlagsProvider),
+      );
+    });

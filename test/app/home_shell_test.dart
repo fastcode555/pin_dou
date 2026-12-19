@@ -50,4 +50,18 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
   });
+
+  testWidgets('startup work runs once after the first frame', (tester) async {
+    var runs = 0;
+    final env = TestEnv(startupTasks: () async => runs++);
+    addTearDown(env.dispose);
+    await tester.pumpWidget(env.app());
+    await tester.pumpAndSettle();
+    expect(runs, 1);
+    await tester.tap(find.text('库存'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('作品').last);
+    await tester.pumpAndSettle();
+    expect(runs, 1, reason: 'switching tabs does not start it again');
+  });
 }

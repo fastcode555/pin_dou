@@ -332,6 +332,18 @@ class ProjectStore {
     await _deleteQuietly(id, old.thumbnailFile);
   }
 
+  /// Replaces the thumbnail image only, under a fresh file name so image
+  /// caches reload it; the project is not marked as changed.
+  Future<void> writeThumbnail(int id, Uint8List png) async {
+    final row = await _row(id);
+    final stamp = _now().millisecondsSinceEpoch;
+    var name = 'thumb-$stamp.png';
+    if (name == row.thumbnailFile) name = 'thumb-$stamp-b.png';
+    await _file(id, name).writeAsBytes(png);
+    await (db.update(db.projects)..where((t) => t.id.equals(id))).write(ProjectsCompanion(thumbnailFile: Value(name)));
+    await _deleteQuietly(id, row.thumbnailFile);
+  }
+
   Future<void> _deleteQuietly(int id, String name) async {
     try {
       await _file(id, name).delete();
