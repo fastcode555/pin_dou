@@ -84,7 +84,7 @@ void main() {
   testWidgets('empty list offers to start from an image', (t) async {
     await t.pumpWidget(env.app());
     await settle(t);
-    await tap(t, find.text('从一张图片开始'));
+    await tap(t, find.text('✦ 从一张图片开始 ＋'));
     expect(find.text('从相册选择'), findsOneWidget);
     await tearDownApp(t);
   });

@@ -92,6 +92,12 @@ final gridGeneratorProvider = Provider.autoDispose<GridGenerator>((ref) {
 
 final appFlagsProvider = Provider<AppFlags>((ref) => AppFlags(ref.watch(appDatabaseProvider)));
 
+/// Ids of the sample works, from [kSampleProjectIds].
+final sampleIdsProvider = StreamProvider<Set<int>>((ref) => ref
+    .watch(appFlagsProvider)
+    .watch(kSampleProjectIds)
+    .map((v) => {for (final s in (v ?? '').split(',')) if (int.tryParse(s.trim()) case final id?) id}));
+
 /// Work started once after the first frame: redrawing old thumbnails as beads.
 /// Tests override it with a no-op.
 final startupTasksProvider = Provider<Future<void> Function()>((ref) => () async {

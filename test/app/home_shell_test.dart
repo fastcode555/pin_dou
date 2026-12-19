@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
+import 'package:pin_dou/features/common/candy/pegboard_background.dart';
+import 'package:pin_dou/features/import/import_page.dart';
+
 import '../helpers/app_harness.dart';
 
 void main() {
@@ -63,5 +67,37 @@ void main() {
     await tester.tap(find.text('作品').last);
     await tester.pumpAndSettle();
     expect(runs, 1, reason: 'switching tabs does not start it again');
+  });
+
+  testWidgets('the phone bar floats as a pill 16 px from the sides', (tester) async {
+    tester.setWindowSize(const Size(400, 800));
+    final env = TestEnv();
+    addTearDown(env.dispose);
+    await tester.pumpWidget(env.app());
+    await tester.pumpAndSettle();
+    final bar = tester.getRect(find.byType(NavigationBar));
+    expect(bar.left, 16);
+    expect(bar.right, 400 - 16);
+    expect(bar.bottom, lessThan(800), reason: 'lifted off the bottom edge');
+    // The selected tab is marked with a small candy-pink bead.
+    expect(find.byKey(const Key('nav-bead')), findsOneWidget);
+  });
+
+  testWidgets('pages sit on the pegboard, tabs and pushed pages alike', (tester) async {
+    Debouncer.instance.resetForTest();
+    final env = TestEnv();
+    addTearDown(env.dispose);
+    await tester.pumpWidget(env.app());
+    await tester.pumpAndSettle();
+    expect(find.ancestor(of: find.byKey(const Key('page-projects')), matching: find.byType(PegboardBackground)),
+        findsOneWidget);
+    final scaffold = tester.widget<Scaffold>(find.byKey(const Key('page-projects')));
+    expect(Theme.of(tester.element(find.byKey(const Key('page-projects')))).scaffoldBackgroundColor,
+        Colors.transparent);
+    expect(scaffold.backgroundColor, isNull);
+
+    await tester.tap(find.byKey(const Key('new-project')));
+    await tester.pumpAndSettle();
+    expect(find.ancestor(of: find.byType(ImportPage), matching: find.byType(PegboardBackground)), findsOneWidget);
   });
 }

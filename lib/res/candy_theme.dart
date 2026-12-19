@@ -30,7 +30,8 @@ ThemeData buildCandyTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: Colours.bg,
+    // The pegboard behind every page (PegboardBackground) shows through.
+    scaffoldBackgroundColor: Colors.transparent,
     canvasColor: Colours.bg,
     dividerColor: Colours.divider,
     dividerTheme: const DividerThemeData(color: Colours.divider, thickness: 1, space: 1),

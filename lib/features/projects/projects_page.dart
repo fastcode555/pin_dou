@@ -8,6 +8,10 @@ import '../../app/providers.dart';
 import '../../data/project_store.dart';
 import '../../data/settings_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/candy/bead_heart.dart';
+import '../common/candy/bead_logo.dart';
+import '../common/candy/candy_button.dart';
+import '../common/candy/candy_card.dart';
 import '../common/name_dialog.dart';
 import 'project_card.dart';
 
@@ -17,36 +21,43 @@ class ProjectsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final projects = ref.watch(projectsProvider);
+    final samples = ref.watch(sampleIdsProvider).valueOrNull ?? const <int>{};
     final settings = ref.watch(settingsProvider).valueOrNull ?? AppSettings.defaults;
     return Scaffold(
       key: const Key('page-projects'),
-      appBar: AppBar(title: '我的作品'.text.f18.medium.mk),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('new-project'),
-        onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/create/import')),
-        icon: const Icon(Icons.add),
-        label: '新建'.text.mk,
+      appBar: AppBar(
+        title: row.spacing10.children([const BeadLogo(size: 26), '我的作品'.text.ink.f20.bold.mk]),
       ),
       body: projects.when(
-        data: (list) => list.isEmpty
-            ? container.center.child(column.min.spacing12.children([
-                '还没有作品'.text.inkSub.f14.mk,
-                FilledButton(
-                  onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/create/import')),
-                  child: '从一张图片开始'.text.mk,
-                ),
-              ]))
-            : gridview.croAxisCount(projectGridColumns(MediaQuery.sizeOf(context).width)).ratio75.p16.crossSpacing12.mainSpacing12
-                .dataBuilder<ProjectSummary>(
+        data: (list) {
+          // Only the user's own works count: with nothing but samples the page still invites a first one.
+          final empty = list.every((p) => samples.contains(p.id));
+          final newWork = CandyButton(
+            key: const Key('new-project'),
+            expand: true,
+            onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/create/import')),
+            child: '✦ 从一张图片开始 ＋'.text.mk,
+          );
+          final items = [
+            if (empty) _EmptyCard(button: newWork) else newWork,
+            if (empty && list.isNotEmpty) container.pt20.child('先玩玩示例作品 ↓'.text.inkSub.f13.bold.mk),
+            if (list.isNotEmpty)
+              gridview.croAxisCount(projectGridColumns(MediaQuery.sizeOf(context).width)).ratio75.pt16.pb4
+                  .crossSpacing14.mainSpacing16.shrinkWrap.neverScroll
+                  .dataBuilder<ProjectSummary>(
                 list,
                 (context, index, item) => ProjectCard(
                   key: ValueKey(item.id),
                   project: item,
                   settings: settings,
+                  isSample: samples.contains(item.id),
                   onTap: () => context.push('/projects/${item.id}'),
                   onMore: () => _showActions(context, ref, item),
                 ),
               ),
+          ];
+          return listview.ph16.pt4.pb24.dataBuilder<Widget>(items, (_, __, w) => w);
+        },
         loading: () => const SizedBox.shrink(),
         error: (e, _) => container.center.child('加载失败：$e'.text.danger.f14.mk),
       ),
@@ -92,4 +103,22 @@ class ProjectsPage extends ConsumerWidget {
 
   Future<void> _rename(BuildContext context, ProjectStore store, ProjectSummary p) =>
       showNameDialog(context, title: '重命名', initial: p.name, onSubmit: (n) => store.rename(p.id, n));
+}
+
+/// The heart card shown until the user has a work of their own.
+class _EmptyCard extends StatelessWidget {
+  final Widget button;
+
+  const _EmptyCard({required this.button});
+
+  @override
+  Widget build(BuildContext context) => CandyCard(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: column.spacing10.children([
+          const BeadHeart(size: 160),
+          '还没有作品，拼一颗心试试？'.text.ink.f18.bold.center.mk,
+          '选一张喜欢的图片，自动变成能直接照着拼的图纸'.text.inkSub.f13.center.mk,
+          container.pt6.child(button),
+        ]),
+      );
 }

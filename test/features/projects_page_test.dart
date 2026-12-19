@@ -5,7 +5,9 @@ import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pin_dou/core/grid/bead_grid.dart';
+import 'package:pin_dou/data/app_flags.dart';
 import 'package:pin_dou/data/project_store.dart';
+import 'package:pin_dou/features/common/candy/bead_heart.dart';
 import 'package:pin_dou/features/import/import_page.dart';
 import 'package:pin_dou/features/projects/project_card.dart';
 
@@ -48,12 +50,58 @@ void main() {
     await t.runAsync(env.dispose);
   }
 
-  testWidgets('empty state', (t) async {
+  testWidgets('empty home shows the heart card and the new-work button', (t) async {
     await pumpApp(t);
     await settle(t);
-    expect(find.text('还没有作品'), findsOneWidget);
+    expect(find.byType(BeadHeart), findsOneWidget);
+    expect(find.text('还没有作品，拼一颗心试试？'), findsOneWidget);
+    expect(find.text('选一张喜欢的图片，自动变成能直接照着拼的图纸'), findsOneWidget);
+    expect(find.text('✦ 从一张图片开始 ＋'), findsOneWidget);
+    expect(find.text('先玩玩示例作品 ↓'), findsNothing);
     await tearDownApp(t);
   });
+
+  testWidgets('only samples still counts as empty, with the samples hint', (t) async {
+    final id = await create(t, '猫头鹰');
+    await t.runAsync(() => AppFlags(env.db).write(kSampleProjectIds, '$id'));
+    await pumpApp(t);
+    await settle(t);
+    expect(find.byType(BeadHeart), findsOneWidget);
+    expect(find.text('先玩玩示例作品 ↓'), findsOneWidget);
+    expect(find.byKey(Key('sample-badge-$id')), findsOneWidget);
+    expect(find.text('猫头鹰'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('an own work hides the heart card', (t) async {
+    final sample = await create(t, '猫头鹰');
+    final own = await create(t, '我的');
+    await t.runAsync(() => AppFlags(env.db).write(kSampleProjectIds, '$sample'));
+    await pumpApp(t);
+    await settle(t);
+    expect(find.byType(BeadHeart), findsNothing);
+    expect(find.text('先玩玩示例作品 ↓'), findsNothing);
+    expect(find.byKey(Key('sample-badge-$sample')), findsOneWidget);
+    expect(find.byKey(Key('sample-badge-$own')), findsNothing);
+    expect(find.text('✦ 从一张图片开始 ＋'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  for (final withWork in [false, true]) {
+    testWidgets('home does not overflow at text scale 1.3 (works: $withWork)', (t) async {
+      if (withWork) {
+        await create(t, '一个名字很长很长很长很长的作品');
+        await create(t, '小猫');
+      }
+      t.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(t);
+      await settle(t);
+      expect(MediaQuery.textScalerOf(t.element(find.byKey(const Key('page-projects')))).scale(10), 13);
+      expect(t.takeException(), isNull);
+      await tearDownApp(t);
+    });
+  }
 
   testWidgets('tapping 新建 twice opens one import page', (t) async {
     await pumpApp(t);
