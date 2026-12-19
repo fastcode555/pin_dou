@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
+import '../common/candy/candy_group.dart';
 import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/boards/print_plan.dart';
@@ -81,54 +82,61 @@ class _ExportState extends ConsumerState<_Export> {
     final caps = ref.watch(platformCapsProvider);
     final share = caps.canShare, files = caps.saveTarget == SaveTarget.files;
     return Scaffold(
-      appBar: AppBar(title: '导出'.text.f18.medium.mk),
-      body: ContentWidth(child: ListView(children: [
-        SwitchListTile(
-          key: const Key('export-mirror'),
-          title: '镜像（左右翻转）'.text.mk,
-          value: _mirrored,
-          onChanged: _busy ? null : (v) => setState(() => _mirrored = v),
-        ),
-        row.ph16.spacing8.children([
-          '纸张'.text.ink.f15.mk,
-          for (final p in Paper.values)
-            ChoiceChip(
-              key: Key('paper-${p.name}'),
-              label: p.name.toUpperCase().text.mk,
-              selected: paper == p,
-              showCheckmark: false,
-              onSelected: _busy ? null : (_) => setState(() => _paper = p),
-            ),
+      appBar: AppBar(title: '导出'.text.f18.bold.mk),
+      body: ContentWidth(child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+        if (nothing) container.pt12.child('图纸是空的，没有可导出的内容'.text.danger.f14.mk),
+        container.pt12.child(_busy ? container.h4.child(const LinearProgressIndicator()) : container.h4.mk),
+        CandyGroup(children: [
+          SwitchListTile(
+            key: const Key('export-mirror'),
+            title: '镜像（左右翻转）'.text.ink.f15.mk,
+            value: _mirrored,
+            onChanged: _busy ? null : (v) => setState(() => _mirrored = v),
+          ),
         ]),
-        container.ph16.pt12.pb8
-            .child('钉距 ${s.pitchMm.toStringAsFixed(2)} mm · $sheets 页图纸 + 缩略图和用量清单'.text.inkSub.f14.mk),
-        if (nothing) container.ph16.pb8.child('图纸是空的，没有可导出的内容'.text.danger.f14.mk),
-        _busy ? container.h4.child(const LinearProgressIndicator()) : container.h4.mk,
-        _action('export-print', Icons.print_outlined, '打印', canExport, (_) => _print()),
-        if (share) _action('export-pdf', Icons.picture_as_pdf_outlined, '分享 PDF', canExport, _sharePdf),
-        if (files) _action('save-pdf', Icons.save_alt, '保存 PDF 到文件…', canExport, (_) => _savePdf()),
-        const Divider(),
-        row.ph16.spacing8.children([
-          '图片格式'.text.ink.f15.mk,
-          for (final f in _Format.values)
-            ChoiceChip(
-              key: Key('image-format-${f.name}'),
-              label: f.name.toUpperCase().text.mk,
-              selected: _format == f,
-              showCheckmark: false,
-              onSelected: _busy ? null : (_) => setState(() => _format = f),
-            ),
+        CandyGroup(title: 'PDF 图纸', children: [
+          column.crossStart.ph16.pt12.pb10.spacing8.children([
+            row.spacing8.children([
+              '纸张'.text.ink.f15.mk,
+              for (final p in Paper.values)
+                ChoiceChip(
+                  key: Key('paper-${p.name}'),
+                  label: p.name.toUpperCase().text.mk,
+                  selected: paper == p,
+                  showCheckmark: false,
+                  onSelected: _busy ? null : (_) => setState(() => _paper = p),
+                ),
+            ]),
+            '钉距 ${s.pitchMm.toStringAsFixed(2)} mm · $sheets 页图纸 + 缩略图和用量清单'.text.inkSub.f13.mk,
+          ]),
+          _action('export-print', Icons.print_outlined, '打印', canExport, (_) => _print()),
+          if (share) _action('export-pdf', Icons.picture_as_pdf_outlined, '分享 PDF', canExport, _sharePdf),
+          if (files) _action('save-pdf', Icons.save_alt, '保存 PDF 到文件…', canExport, (_) => _savePdf()),
         ]),
-        if (share) _action('export-image', Icons.image_outlined, '分享整张图', canExport, (o) => _shareWhole(o)),
-        _action('save-image', Icons.save_alt, files ? '保存整张图到文件…' : '保存整张图到相册', canExport,
-            (_) => _saveWhole(files: files)),
-        if (share)
-          _action('export-board-images', Icons.grid_view, '分享每块板', canExport, (o) => _shareBoards(o)),
-        _action('save-board-images', Icons.save_alt, files ? '保存每块板到文件夹…' : '保存每块板到相册', canExport,
-            (_) => _saveBoards(files: files)),
-        const Divider(),
-        _action('export-copy-usage', Icons.copy_outlined, '复制用量清单', !_busy, (_) => _copyUsage()),
-        if (share) _action('export-share-usage', Icons.share_outlined, '分享用量清单', !_busy, _shareUsage),
+        CandyGroup(title: '图片', children: [
+          row.ph16.pv10.spacing8.children([
+            '图片格式'.text.ink.f15.mk,
+            for (final f in _Format.values)
+              ChoiceChip(
+                key: Key('image-format-${f.name}'),
+                label: f.name.toUpperCase().text.mk,
+                selected: _format == f,
+                showCheckmark: false,
+                onSelected: _busy ? null : (_) => setState(() => _format = f),
+              ),
+          ]),
+          if (share) _action('export-image', Icons.image_outlined, '分享整张图', canExport, (o) => _shareWhole(o)),
+          _action('save-image', Icons.save_alt, files ? '保存整张图到文件…' : '保存整张图到相册', canExport,
+              (_) => _saveWhole(files: files)),
+          if (share)
+            _action('export-board-images', Icons.grid_view, '分享每块板', canExport, (o) => _shareBoards(o)),
+          _action('save-board-images', Icons.save_alt, files ? '保存每块板到文件夹…' : '保存每块板到相册', canExport,
+              (_) => _saveBoards(files: files)),
+        ]),
+        CandyGroup(title: '用量清单', children: [
+          _action('export-copy-usage', Icons.copy_outlined, '复制用量清单', !_busy, (_) => _copyUsage()),
+          if (share) _action('export-share-usage', Icons.share_outlined, '分享用量清单', !_busy, _shareUsage),
+        ]),
       ])),
     );
   }
@@ -139,7 +147,7 @@ class _ExportState extends ConsumerState<_Export> {
         builder: (row) => ListTile(
           key: Key(key),
           leading: Icon(icon),
-          title: title.text.mk,
+          title: title.text.f15.mk,
           enabled: enabled,
           onTap: () => _run(() => job(_rectOf(row))),
         ),

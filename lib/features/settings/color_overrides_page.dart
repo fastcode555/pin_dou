@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
+import '../common/candy/bead_art.dart';
+import '../common/candy/candy_group.dart';
 import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/color/palette.dart';
@@ -30,7 +32,7 @@ class _ColorOverridesPageState extends ConsumerState<ColorOverridesPage> {
     final codes = overrides.keys.toList()..sort();
 
     return Scaffold(
-      appBar: AppBar(title: '色值修正'.text.f18.medium.mk),
+      appBar: AppBar(title: '色值修正'.text.f18.bold.mk),
       floatingActionButton: base == null
           ? null
           : FloatingActionButton.extended(
@@ -48,32 +50,32 @@ class _ColorOverridesPageState extends ConsumerState<ColorOverridesPage> {
         ),
         container.expanded.child(codes.isEmpty
             ? container.center.child('还没有修正过的色号'.text.inkSub.f14.mk)
-            : ListView(children: [
-                for (final code in codes)
-                  ListTile(
-                    leading: row.min.spacing6.children([
-                      _chip(baseByCode[code]?.argb),
-                      Icons.arrow_forward.icon.inkSub.s16.mk,
-                      _chip(parseHex(overrides[code]!)),
-                    ]),
-                    title: code.text.ink.f15.medium.mk,
-                    subtitle: overrides[code]!.text.inkSub.f13.mk,
-                    trailing: container.key(Key('reset-$code')).child(
-                          TextButton(
-                            onPressed: () =>
-                                ref.read(colorOverrideRepositoryProvider).clear(paletteId, code),
-                            child: '恢复默认'.text.mk,
+            : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 96), children: [
+                CandyGroup(children: [
+                  for (final code in codes)
+                    ListTile(
+                      leading: row.min.spacing6.children([
+                        _chip(baseByCode[code]?.argb),
+                        Icons.arrow_forward.icon.inkSub.s16.mk,
+                        _chip(parseHex(overrides[code]!)),
+                      ]),
+                      title: code.text.ink.f15.bold.mk,
+                      subtitle: overrides[code]!.text.inkSub.f13.mk,
+                      trailing: container.key(Key('reset-$code')).child(
+                            TextButton(
+                              onPressed: () =>
+                                  ref.read(colorOverrideRepositoryProvider).clear(paletteId, code),
+                              child: '恢复默认'.text.mk,
+                            ),
                           ),
-                        ),
-                  ),
+                    ),
+                ]),
               ])),
       ])),
     );
   }
 
-  Widget _chip(int? argb) => argb == null
-      ? container.s24.rounded6.divider.mk
-      : container.s24.rounded6.border1.borderDivider.color(Color(argb)).mk;
+  Widget _chip(int? argb) => argb == null ? container.s24.rounded12.divider.mk : BeadDot(color: Color(argb));
 
   Future<void> _add(String paletteId, Map<String, PaletteColor> baseByCode) => showDialog<void>(
         context: context,

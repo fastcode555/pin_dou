@@ -15,6 +15,7 @@ import 'package:pin_dou/data/settings_repository.dart';
 import 'package:pin_dou/features/export/pattern_image.dart';
 import 'package:pin_dou/platform/platform_caps.dart';
 
+import 'package:pin_dou/features/common/candy/candy_group.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/projects.dart';
 
@@ -81,6 +82,15 @@ void main() {
   }
 
   ListTile tile(WidgetTester t, String key) => t.widget<ListTile>(find.byKey(Key(key)));
+
+  testWidgets('the actions sit in candy groups and the formats are chips', (t) async {
+    final id = await seed(t);
+    await openExport(t, id);
+    expect(find.byType(CandyGroup), findsAtLeastNWidgets(3));
+    expect(find.ancestor(of: find.byKey(const Key('export-print')), matching: find.byType(CandyGroup)), findsOneWidget);
+    expect(t.widget(find.byKey(const Key('image-format-png'))), isA<ChoiceChip>());
+    await tearDownApp(t);
+  });
 
   testWidgets('sharing the PDF sends one PDF named after the project', (t) async {
     await openExport(t, await seed(t));

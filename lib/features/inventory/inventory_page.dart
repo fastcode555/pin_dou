@@ -7,7 +7,10 @@ import '../../app/providers.dart';
 import '../../core/color/palette.dart';
 import '../../data/inventory_repository.dart';
 import '../../data/settings_repository.dart';
+import '../../res/candy_theme.dart';
+import '../../res/colours.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/candy/bead_art.dart';
 import '../common/palette_switcher.dart';
 
 /// F10: which beads I own, per palette.
@@ -33,7 +36,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
 
     return Scaffold(
       key: const Key('page-inventory'),
-      appBar: AppBar(title: '我的豆子'.text.f18.medium.mk),
+      appBar: AppBar(title: '我的豆子'.text.f18.bold.mk),
       body: ContentWidth(child: column.crossStretch.children([
         container.ph16.pt8.child(
           PaletteSwitcher(
@@ -49,11 +52,15 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
             Expanded(
               child: TextField(
                 key: const Key('inventory-search'),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: '搜索色号，如 A2',
-                  prefixIcon: Icon(Icons.search),
+                  prefixIcon: const Icon(Icons.search),
                   isDense: true,
-                  border: OutlineInputBorder(),
+                  filled: true,
+                  fillColor: Colours.card,
+                  border: _searchBorder(Colours.cardEdge),
+                  enabledBorder: _searchBorder(Colours.cardEdge),
+                  focusedBorder: _searchBorder(Colours.brandSoft),
                 ),
                 onChanged: (v) => setState(() => _query = v.trim().toUpperCase()),
               ),
@@ -82,6 +89,9 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
       ])),
     );
   }
+
+  static OutlineInputBorder _searchBorder(Color edge) =>
+      OutlineInputBorder(borderRadius: BorderRadius.circular(smallRadius), borderSide: BorderSide(color: edge));
 
   int _ownedCount(Palette palette, Map<String, InventoryEntry> inventory) =>
       palette.colors.where((c) => inventory[c.code]?.owned ?? false).length;
@@ -121,7 +131,7 @@ class _Swatch extends StatelessWidget {
     return container.key(Key('swatch-${color.code}')).child(
           column.spacing4.children([
             container.expanded.child(stack.children([
-              container.color(Color(color.argb)).rounded8.border1.borderDivider.sInfinity.mk,
+              Center(child: AspectRatio(aspectRatio: 1, child: BeadDot(color: Color(color.argb)))),
               if (owned)
                 positioned.t2.r2.child(
                   container.key(Key('owned-${color.code}')).brand.s16.rounded8.center.child(
@@ -129,7 +139,7 @@ class _Swatch extends StatelessWidget {
                       ),
                 ),
             ])),
-            (count == null ? color.code : '${color.code}·$count').text.ink.f11.maxLine1.ellipsis.mk,
+            (count == null ? color.code : '${color.code}·$count').text.ink.f11.bold.maxLine1.ellipsis.mk,
           ]),
         ).click(onTap: onTap, onLongPress: onLongPress, debounce: false);
   }

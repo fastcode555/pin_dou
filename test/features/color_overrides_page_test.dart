@@ -3,6 +3,8 @@ import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/data/color_override_repository.dart';
 
+import 'package:pin_dou/features/common/candy/bead_art.dart';
+import 'package:pin_dou/features/common/candy/candy_group.dart';
 import '../helpers/app_harness.dart';
 
 void main() {
@@ -30,6 +32,8 @@ void main() {
   Future<void> openOverrides(WidgetTester t) async {
     await t.scrollUntilVisible(find.text('色值修正'), 100,
         scrollable: find.descendant(of: find.byKey(const Key('page-settings')), matching: find.byType(Scrollable)));
+    await t.ensureVisible(find.text('色值修正'));
+    await t.pumpAndSettle();
     await tap(t, find.text('色值修正'));
   }
 
@@ -78,6 +82,8 @@ void main() {
     expect(find.text('A1'), findsNothing);
     await tap(t, find.text('MARD 291'));
     expect(find.text('A1'), findsOneWidget);
+    expect(find.ancestor(of: find.text('A1'), matching: find.byType(CandyGroup)), findsOneWidget);
+    expect(find.byType(BeadDot), findsNWidgets(2), reason: 'the original and the corrected color');
     expect(find.text('#000000'), findsOneWidget);
     await tearDownApp(t);
   });

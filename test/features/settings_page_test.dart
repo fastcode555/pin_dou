@@ -5,6 +5,8 @@ import 'package:pin_dou/core/boards/board_layout.dart';
 import 'package:pin_dou/core/boards/print_plan.dart';
 import 'package:pin_dou/data/settings_repository.dart';
 
+import 'package:pin_dou/features/common/candy/bead_logo.dart';
+import 'package:pin_dou/features/common/candy/candy_group.dart';
 import '../helpers/app_harness.dart';
 
 void main() {
@@ -42,6 +44,13 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.runAsync(env.dispose);
   }
+
+  testWidgets('settings rows sit in candy groups', (t) async {
+    await openSettings(t);
+    expect(find.byType(CandyGroup), findsAtLeastNWidgets(3));
+    expect(find.ancestor(of: find.text('钉距'), matching: find.byType(CandyGroup)), findsOneWidget);
+    await tearDownApp(t);
+  });
 
   testWidgets('shows defaults', (t) async {
     await openSettings(t);
@@ -123,8 +132,12 @@ void main() {
     await openSettings(t);
     await t.scrollUntilVisible(find.text('关于'), 100,
         scrollable: find.descendant(of: find.byKey(const Key('page-settings')), matching: find.byType(Scrollable)));
+    // Fully in view: the row's lower half may still sit behind the floating tab bar.
+    await t.ensureVisible(find.text('关于'));
+    await t.pumpAndSettle();
     await tap(t, find.text('关于'));
     expect(find.text('拼豆图纸'), findsOneWidget);
+    expect(find.byType(BeadLogo), findsOneWidget);
     expect(find.textContaining('0.1.0'), findsOneWidget);
     expect(find.textContaining('HansBug/pindou-color-data'), findsOneWidget);
     await tearDownApp(t);

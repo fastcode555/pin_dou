@@ -3,6 +3,8 @@ import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/data/inventory_repository.dart';
 
+import 'package:pin_dou/features/common/candy/bead_art.dart';
+import 'package:pin_dou/res/colours.dart';
 import '../helpers/app_harness.dart';
 
 void main() {
@@ -40,6 +42,16 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.runAsync(env.dispose);
   }
+
+  testWidgets('each color is a bead and the search box is white with round corners', (t) async {
+    await openInventory(t);
+    expect(find.descendant(of: find.byKey(const Key('swatch-A1')), matching: find.byType(BeadDot)), findsOneWidget);
+    final search = t.widget<TextField>(find.byKey(const Key('inventory-search'))).decoration!;
+    expect(search.filled, isTrue);
+    expect(search.fillColor, Colours.card);
+    expect((search.border as OutlineInputBorder).borderRadius, BorderRadius.circular(14));
+    await tearDownApp(t);
+  });
 
   testWidgets('tap toggles owned and updates stats', (t) async {
     await openInventory(t);
