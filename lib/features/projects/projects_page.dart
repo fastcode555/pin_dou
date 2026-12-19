@@ -16,6 +16,8 @@ import '../common/candy/candy_dialog.dart';
 import '../common/candy/candy_group.dart';
 import '../common/name_dialog.dart';
 import 'project_card.dart';
+import '../../platform/platform_caps.dart';
+import '../import/image_drop.dart';
 
 class ProjectsPage extends ConsumerWidget {
   const ProjectsPage({super.key});
@@ -30,46 +32,54 @@ class ProjectsPage extends ConsumerWidget {
       appBar: AppBar(
         title: row.spacing10.children([const BeadLogo(size: 26), '我的作品'.text.ink.f20.bold.mk]),
       ),
-      body: projects.when(
-        data: (list) {
-          // Only the user's own works count: with nothing but samples the page still invites a first one.
-          final empty = list.every((p) => samples.contains(p.id));
-          final newWork = CandyButton(
-            key: const Key('new-project'),
-            expand: true,
-            onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/create/import')),
-            child: '✦ 从一张图片开始 ＋'.text.mk,
-          );
-          final items = [
-            // Phone-wide, not stretched across a desktop window.
-            if (empty && isWide(context))
-              container.centerLeft.child(container.maxW(520).child(_EmptyCard(button: newWork)))
-            else if (empty)
-              _EmptyCard(button: newWork)
-            else if (isWide(context))
-              container.centerLeft.child(container.maxW(420).child(newWork))
-            else
-              newWork,
-            if (empty && list.isNotEmpty) container.pt20.child('先玩玩示例作品 ↓'.text.inkSub.f13.bold.mk),
-            if (list.isNotEmpty)
-              gridview.croAxisCount(projectGridColumns(MediaQuery.sizeOf(context).width)).ratio75.pt16.pb4
-                  .crossSpacing14.mainSpacing16.shrinkWrap.neverScroll
-                  .dataBuilder<ProjectSummary>(
-                list,
-                (context, index, item) => ProjectCard(
-                  key: ValueKey(item.id),
-                  project: item,
-                  settings: settings,
-                  isSample: samples.contains(item.id),
-                  onTap: () => context.push('/projects/${item.id}'),
-                  onMore: () => _showActions(context, ref, item),
+      // Desktop: a picture dropped here starts a new work, as if picked on the import page.
+      body: ImageDropZone(
+        enabled: ref.watch(platformCapsProvider).isDesktop,
+        onImage: (file) => context.push('/create/import', extra: file),
+        onRejected: () => ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: onlyImagesMessage.text.mk)),
+        child: projects.when(
+          data: (list) {
+            // Only the user's own works count: with nothing but samples the page still invites a first one.
+            final empty = list.every((p) => samples.contains(p.id));
+            final newWork = CandyButton(
+              key: const Key('new-project'),
+              expand: true,
+              onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/create/import')),
+              child: '✦ 从一张图片开始 ＋'.text.mk,
+            );
+            final items = [
+              // Phone-wide, not stretched across a desktop window.
+              if (empty && isWide(context))
+                container.centerLeft.child(container.maxW(520).child(_EmptyCard(button: newWork)))
+              else if (empty)
+                _EmptyCard(button: newWork)
+              else if (isWide(context))
+                container.centerLeft.child(container.maxW(420).child(newWork))
+              else
+                newWork,
+              if (empty && list.isNotEmpty) container.pt20.child('先玩玩示例作品 ↓'.text.inkSub.f13.bold.mk),
+              if (list.isNotEmpty)
+                gridview.croAxisCount(projectGridColumns(MediaQuery.sizeOf(context).width)).ratio75.pt16.pb4
+                    .crossSpacing14.mainSpacing16.shrinkWrap.neverScroll
+                    .dataBuilder<ProjectSummary>(
+                  list,
+                  (context, index, item) => ProjectCard(
+                    key: ValueKey(item.id),
+                    project: item,
+                    settings: settings,
+                    isSample: samples.contains(item.id),
+                    onTap: () => context.push('/projects/${item.id}'),
+                    onMore: () => _showActions(context, ref, item),
+                  ),
                 ),
-              ),
-          ];
-          return listview.ph16.pt4.pb24.dataBuilder<Widget>(items, (_, __, w) => w);
-        },
-        loading: () => const SizedBox.shrink(),
-        error: (e, _) => container.center.child('加载失败：$e'.text.danger.f14.mk),
+            ];
+            return listview.ph16.pt4.pb24.dataBuilder<Widget>(items, (_, __, w) => w);
+          },
+          loading: () => const SizedBox.shrink(),
+          error: (e, _) => container.center.child('加载失败：$e'.text.danger.f14.mk),
+        ),
       ),
     );
   }

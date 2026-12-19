@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:io';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -87,6 +88,92 @@ void main() {
     expect(find.text('从文件选择'), findsOneWidget);
     expect(find.text('拍照'), findsNothing);
     expect(find.text('选好图片后，在下一步调整构图'), findsOneWidget);
+    expect(find.text('也可以把图片直接拖进窗口'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  /// A real PNG file of [w]×[h] in a temp folder.
+  Future<String> pngFile(WidgetTester t, String name, int w, int h) async => (await t.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('pindou_drop_');
+        addTearDown(() => dir.delete(recursive: true));
+        final f = File('${dir.path}/$name');
+        await f.writeAsBytes(await encodePng(solidImage(w, h, 0xFF3366CC)));
+        return f.path;
+      }))!;
+
+  DropTarget target(WidgetTester t) => t.widget<DropTarget>(find.byType(DropTarget).last);
+
+  Future<void> drop(WidgetTester t, List<String> paths) async {
+    target(t).onDragDone!(DropDoneDetails(
+        files: [for (final p in paths) DropItemFile(p)], localPosition: Offset.zero, globalPosition: Offset.zero));
+    // Reading a real file takes real time, on top of decoding.
+    for (var i = 0; i < 50; i++) {
+      await settle(t);
+      if (find.text('正在读取图片…').evaluate().isEmpty) break;
+    }
+  }
+
+  testWidgets('desktop: dropping an image on the import page starts like picking it', (t) async {
+    env = TestEnv(importer: importer, caps: PlatformCaps.of(TargetPlatform.macOS));
+    final path = await pngFile(t, 'cat.PNG', 400, 300);
+    await openImport(t);
+    await drop(t, ['/somewhere/readme.txt', path]);
+    expect(importer.sources, isEmpty, reason: 'no file dialog');
+    expect(find.byKey(const Key('page-background')), findsOneWidget);
+    final draft = container(t).read(draftProvider)!;
+    expect((draft.source.width, draft.source.height), (400, 300));
+    await tearDownApp(t);
+  });
+
+  testWidgets('desktop: dropping no image says only images can be dropped', (t) async {
+    env = TestEnv(importer: importer, caps: PlatformCaps.of(TargetPlatform.windows));
+    await openImport(t);
+    await drop(t, ['/somewhere/readme.txt']);
+    expect(find.text('只能拖入图片（PNG、JPG 等）'), findsOneWidget);
+    expect(find.text('从文件选择'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('desktop: a dragged file shows where to let go', (t) async {
+    env = TestEnv(importer: importer, caps: PlatformCaps.of(TargetPlatform.linux));
+    await openImport(t);
+    final at = DropEventDetails(localPosition: Offset.zero, globalPosition: Offset.zero);
+    target(t).onDragEntered!(at);
+    await t.pump();
+    expect(find.text('松开图片，马上开始'), findsOneWidget);
+    target(t).onDragExited!(at);
+    await t.pump();
+    expect(find.text('松开图片，马上开始'), findsNothing);
+    await tearDownApp(t);
+  });
+
+  testWidgets('phones take no drops', (t) async {
+    await openImport(t);
+    expect(find.byType(DropTarget), findsNothing);
+    expect(find.text('也可以把图片直接拖进窗口'), findsNothing);
+    await tearDownApp(t);
+  });
+
+  testWidgets('desktop: dropping an image on the works tab starts a new work', (t) async {
+    env = TestEnv(importer: importer, caps: PlatformCaps.of(TargetPlatform.macOS));
+    final path = await pngFile(t, 'dog.jpg', 200, 100);
+    // A real PNG behind a .jpg name decodes all the same.
+    await t.pumpWidget(env.app());
+    await settle(t);
+    expect(target(t).enable, isTrue);
+    await drop(t, [path]);
+    expect(find.byKey(const Key('page-background')), findsOneWidget);
+    final draft = container(t).read(draftProvider)!;
+    expect((draft.source.width, draft.source.height), (200, 100));
+    await tearDownApp(t);
+  });
+
+  testWidgets('desktop: the works tab takes no drops while another page is on top', (t) async {
+    env = TestEnv(importer: importer, caps: PlatformCaps.of(TargetPlatform.macOS));
+    await openImport(t);
+    final targets = t.widgetList<DropTarget>(find.byType(DropTarget, skipOffstage: false)).toList();
+    expect(targets.length, 2);
+    expect(targets.where((d) => d.enable).length, 1, reason: 'one drop must not start two works');
     await tearDownApp(t);
   });
 

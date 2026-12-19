@@ -59,6 +59,8 @@ dependencies:
   image: 4.5.4
   # Save dialogs on desktop.
   file_selector: 1.0.3
+  # Dropping an image onto the window on desktop; 0.9 needs Flutter 3.47.
+  desktop_drop: 0.8.4
 
 dev_dependencies:
   flutter_test:

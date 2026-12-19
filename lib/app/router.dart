@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../features/bead/bead_mode_page.dart';
 import '../features/editor/editor_page.dart';
@@ -31,7 +32,10 @@ GoRouter buildRouter() {
     navigatorKey: rootKey,
     initialLocation: '/projects',
     routes: [
-      GoRoute(path: '/create/import', builder: (_, __) => _board(const ImportPage())),
+      // extra: a picture dropped onto the works tab (desktop), read as if it had been picked.
+      GoRoute(
+          path: '/create/import',
+          builder: (_, s) => _board(ImportPage(dropped: s.extra is XFile ? s.extra! as XFile : null))),
       GoRoute(path: '/create/background', builder: (_, __) => _board(const BackgroundPage())),
       GoRoute(path: '/create/size', builder: (_, s) => _board(SizePage(from: s.uri.queryParameters['from']))),
       GoRoute(path: '/create/generate', builder: (_, s) => _board(GeneratePage(from: s.uri.queryParameters['from']))),

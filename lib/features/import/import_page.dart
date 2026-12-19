@@ -3,17 +3,22 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../../platform/platform_caps.dart';
 import '../../res/tailwind_ext.dart';
 import '../common/candy/candy_card.dart';
 import '../common/image_codec.dart';
 import '../create/draft.dart';
+import 'image_drop.dart';
 import 'image_importer.dart';
 
-/// F1: pick or shoot a photo, crop it roughly, then go on to size & composition.
+/// F1: pick or shoot a photo, crop it roughly, then go on to size & composition. On desktop a picture
+/// can also be dropped onto the page, or onto the works tab, which opens this page with it as [dropped].
 class ImportPage extends ConsumerStatefulWidget {
-  const ImportPage({super.key});
+  final XFile? dropped;
+
+  const ImportPage({super.key, this.dropped});
 
   @override
   ConsumerState<ImportPage> createState() => _ImportPageState();
@@ -22,12 +27,24 @@ class ImportPage extends ConsumerStatefulWidget {
 class _ImportPageState extends ConsumerState<ImportPage> {
   bool _busy = false;
 
-  Future<void> _import(ImportSource source) async {
+  @override
+  void initState() {
+    super.initState();
+    final dropped = widget.dropped;
+    if (dropped != null) WidgetsBinding.instance.addPostFrameCallback((_) => _drop(dropped));
+  }
+
+  Future<void> _import(ImportSource source) => _start(() => ref.read(imageImporterProvider).pickAndCrop(source));
+
+  /// A dropped picture goes the same way as a picked one, without the file dialog.
+  Future<void> _drop(XFile file) => _start(() => readDropped(file));
+
+  Future<void> _start(Future<Uint8List?> Function() read) async {
     if (_busy) return;
     setState(() => _busy = true);
     final draft = ref.read(draftProvider.notifier);
     try {
-      final bytes = await ref.read(imageImporterProvider).pickAndCrop(source);
+      final bytes = await read();
       if (bytes == null || !mounted) return; // cancelled, or the page was left
       final image = await decodeForProcessing(bytes);
       if (!mounted) return;
@@ -65,7 +82,11 @@ class _ImportPageState extends ConsumerState<ImportPage> {
     final caps = ref.watch(platformCapsProvider);
     return Scaffold(
       appBar: AppBar(title: '新建作品'.text.f18.bold.mk),
-      body: column.crossStretch.p20.spacing16.children([
+      body: ImageDropZone(
+        enabled: caps.isDesktop, // a drop while busy is ignored like a second tap
+        onImage: _drop,
+        onRejected: () => _toast(onlyImagesMessage),
+        child: column.crossStretch.p20.spacing16.children([
         _SourceCard(
           icon: Icons.photo_library_outlined,
           title: caps.isDesktop ? '从文件选择' : '从相册选择',
@@ -80,8 +101,10 @@ class _ImportPageState extends ConsumerState<ImportPage> {
             onTap: () => _import(ImportSource.camera),
           ),
         (caps.canCrop ? '先粗裁掉不要的部分，精确构图在下一步' : '选好图片后，在下一步调整构图').text.inkSub.f13.center.mk,
+        if (caps.isDesktop) '也可以把图片直接拖进窗口'.text.inkSub.f13.center.mk,
         if (_busy) '正在读取图片…'.text.inkSub.f13.center.mk,
-      ]),
+        ]),
+      ),
     );
   }
 }
