@@ -42,7 +42,7 @@ void main() {
         expect(after[i].lengthSync(), greaterThan(realPng.length));
         expect(before[i].existsSync(), isFalse, reason: 'the old file is removed');
       }
-      expect(await flags.read(kThumbStyle), '2');
+      expect(await flags.read(kThumbStyle), kThumbStyleVersion);
     });
   });
 
@@ -57,7 +57,18 @@ void main() {
       final all = await store.watchAll().first;
       final fine = all.firstWhere((p) => p.name == 'fine');
       expect(fine.thumbnail.lengthSync(), greaterThan(realPng.length));
-      expect(await flags.read(kThumbStyle), '2');
+      expect(await flags.read(kThumbStyle), kThumbStyleVersion);
+    });
+  });
+
+  testWidgets('thumbnails from the first bead style (2, up to 1248 px) are redrawn smaller', (t) async {
+    await t.runAsync(() async {
+      await seedProject(env);
+      await flags.write(kThumbStyle, '2');
+      final before = await thumbs();
+      await migrate();
+      expect((await thumbs()).single.path, isNot(before.single.path));
+      expect(await flags.read(kThumbStyle), '3');
     });
   });
 

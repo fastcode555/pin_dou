@@ -110,4 +110,13 @@ void main() {
     expect(px(1, 1), argb(Colours.card), reason: 'outside the first bead');
     expect(px(16, 2), a1, reason: 'inside the first bead');
   });
+
+  testWidgets('a large grid thumbnail stays at most 640 px', (t) async {
+    final g = BeadGrid(312, 208, 't')..set(0, 0, 1);
+    final (w, _) = (await t.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(await thumbnailPng(g, palette));
+      return read((await codec.getNextFrame()).image);
+    }))!;
+    expect(w, inInclusiveRange(320, 640));
+  });
 }

@@ -6,8 +6,11 @@ const kSamplesSeeded = 'samplesSeeded';
 /// Ids of the sample works, comma separated, for their 「示例」 badge.
 const kSampleProjectIds = 'sampleProjectIds';
 
-/// Style the stored thumbnails were drawn in; '2' is beads.
+/// Style the stored thumbnails were drawn in, see [kThumbStyleVersion].
 const kThumbStyle = 'thumbStyle';
+
+/// The current thumbnail style: '2' was beads up to 1248 px, '3' is beads at most 640 px.
+const kThumbStyleVersion = '3';
 
 /// App-level markers kept in the settings table, next to (not part of) [AppSettings].
 class AppFlags {

@@ -7,9 +7,11 @@ import '../../core/grid/bead_grid.dart';
 import 'candy/bead_art.dart';
 
 /// PNG of [grid] as beads on white for the project list, about 320 px on its
-/// long side and at least 4 px per cell.
+/// long side: at least 4 px per cell, but never past 640 px (tiny cells are
+/// drawn as squares).
 Future<Uint8List> thumbnailPng(BeadGrid grid, Palette palette) async {
-  final cellPx = math.max(4, 320 ~/ math.max(grid.width, grid.height));
+  final side = math.max(grid.width, grid.height);
+  final cellPx = math.max(1, math.min(math.max(4, 320 ~/ side), 640 ~/ side));
   final image = await renderBeadImage(grid, palette, cellPx: cellPx);
   try {
     final data = await image.toByteData(format: ui.ImageByteFormat.png);

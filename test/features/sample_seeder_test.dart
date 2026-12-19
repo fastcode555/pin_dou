@@ -102,7 +102,7 @@ void main() {
       final names = (await ProjectStore(real.db, real.root).watchAll().first).map((p) => p.name);
       expect(names, containsAll(['猫头鹰', '小猫']));
       expect(await AppFlags(real.db).read(kSamplesSeeded), '1');
-      expect(await AppFlags(real.db).read(kThumbStyle), '2');
+      expect(await AppFlags(real.db).read(kThumbStyle), kThumbStyleVersion);
       container.dispose();
       await real.dispose();
     });
