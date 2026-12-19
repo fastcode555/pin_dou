@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
@@ -9,12 +7,14 @@ import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/boards/progress.dart';
 import '../../core/color/palette.dart';
-import '../../core/grid/grid_raster.dart';
 import '../../data/project_store.dart';
 import '../../data/settings_repository.dart';
+import '../../res/colours.dart';
 import '../../res/tailwind_ext.dart';
 import '../common/format.dart';
-import '../common/image_codec.dart';
+import '../common/candy/bead_art.dart';
+import '../common/candy/candy_button.dart';
+import '../common/candy/candy_card.dart';
 import '../create/draft.dart';
 import 'project_loader.dart';
 
@@ -96,7 +96,7 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
     final tally = projectTally(d.grid, info.progress);
     return Scaffold(
       appBar: AppBar(
-        title: info.name.text.f18.medium.mk,
+        title: info.name.text.f18.bold.mk,
         actions: [
           IconButton(
             key: const Key('export'),
@@ -123,10 +123,10 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
             rows: info.rows,
             pitchMm: s.pitchMm,
             shrinkPct: s.shrinkPct,
-          ).text.ink.f15.mk,
+          ).text.ink.f15.bold.mk,
           '共 ${formatThousands(tally.total)} 颗 · 已拼 ${percentOf(tally)}%'.text.inkSub.f14.mk,
         ]),
-        gridview.croAxisCount(info.cols).ratio100.spacing8.p16.expanded.dataBuilder<String>(
+        gridview.croAxisCount(info.cols).ratio100.spacing10.p16.expanded.dataBuilder<String>(
               info.layout.boardIds,
               (context, i, board) => _BoardTile(
                 key: ValueKey(board),
@@ -139,13 +139,16 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
       ])),
       bottomNavigationBar: SafeArea(
         child: row.ph(barInset(context)).pv8.spacing12.children([
-          container.expanded.child(OutlinedButton(
+          container.expanded.child(CandyButton(
             key: const Key('usage'),
+            expand: true,
+            style: CandyButtonStyle.secondary,
             onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/projects/${info.id}/usage')),
             child: '用量'.text.mk,
           )),
-          container.expanded.child(FilledButton(
+          container.expanded.child(CandyButton(
             key: const Key('edit-pattern'),
+            expand: true,
             onPressed: () => Debouncer.instance.doubleClickCheck(() => context.push('/projects/${info.id}/edit')),
             child: '编辑图纸'.text.mk,
           )),
@@ -155,8 +158,8 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
   }
 }
 
-/// One board's beads (placed ones faded) with its id and progress badge.
-class _BoardTile extends StatefulWidget {
+/// One board's beads (placed ones faded) on a small candy card, with its id and progress badge.
+class _BoardTile extends StatelessWidget {
   final ProjectDetail detail;
   final Palette palette;
   final String board;
@@ -165,64 +168,27 @@ class _BoardTile extends StatefulWidget {
   const _BoardTile({super.key, required this.detail, required this.palette, required this.board, required this.onTap});
 
   @override
-  State<_BoardTile> createState() => _BoardTileState();
-}
-
-class _BoardTileState extends State<_BoardTile> {
-  ui.Image? _image;
-  int _generation = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _render();
-  }
-
-  @override
-  void didUpdateWidget(_BoardTile old) {
-    super.didUpdateWidget(old);
-    if (!identical(old.detail, widget.detail) || !identical(old.palette, widget.palette) || old.board != widget.board) {
-      _render();
-    }
-  }
-
-  @override
-  void dispose() {
-    _image?.dispose();
-    super.dispose();
-  }
-
-  void _render() {
-    final generation = ++_generation;
-    final d = widget.detail, board = widget.board;
-    final raster = regionToRaster(d.grid, widget.palette, d.info.layout.rectOf(board),
-        placed: (local) => d.info.progress.isPlaced(board, local));
-    rgbaToUiImage(raster).then((img) {
-      if (!mounted || generation != _generation) {
-        img.dispose();
-        return;
-      }
-      setState(() {
-        _image?.dispose();
-        _image = img;
-      });
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final t = boardTally(widget.detail.grid, widget.detail.info.progress, widget.board);
-    final badge = t.total == 0 ? '空' : (t.placed == t.total ? '✓' : '${percentOf(t)}%');
-    return container.key(Key('board-${widget.board}')).card.rounded8.border1.borderDivider.child(
-          stack.children([
-            positioned.l4.t4.r4.b4.child(RawImage(
-              image: _image,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.none,
-            )),
-            positioned.l4.t4.child(container.bg.rounded4.ph4.child(widget.board.text.ink.f12.bold.mk)),
-            positioned.r4.b4.child(container.bg.rounded4.ph4.child(badge.text.ink.f12.mk)),
-          ]),
-        ).click(onTap: widget.onTap);
+    final progress = detail.info.progress;
+    final t = boardTally(detail.grid, progress, board);
+    final done = t.total > 0 && t.placed == t.total;
+    final badge = t.total == 0 ? '空' : (done ? '✓' : '${percentOf(t)}%');
+    return CandyCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(6),
+      child: container.key(Key('board-$board')).child(stack.children([
+        positioned.l0.t0.r0.b0.child(container.center.child(BeadArtView(
+          grid: detail.grid,
+          palette: palette,
+          region: detail.info.layout.rectOf(board),
+          placed: (local) => progress.isPlaced(board, local),
+        ))),
+        positioned.l2.t2.child(container.ink.rounded8.ph6.pv2.child(board.text.white.f12.bold.pixel.mk)),
+        positioned.r2.b2.child(
+          container.color(done ? Colours.candyMint : Colours.card).rounded8.border1.borderCardEdge.ph6.pv2
+              .child(badge.text.ink.f12.bold.mk),
+        ),
+      ])),
+    );
   }
 }

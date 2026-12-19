@@ -14,6 +14,8 @@ import '../../core/grid/grid_raster.dart';
 import '../../data/project_store.dart';
 import '../../res/tailwind_ext.dart';
 import '../common/adaptive.dart';
+import '../common/candy/bead_art.dart';
+import '../common/candy/candy_card.dart';
 import '../common/image_codec.dart';
 import '../common/thumbnail.dart';
 import '../create/discard_dialog.dart';
@@ -318,10 +320,11 @@ class _EditorState extends ConsumerState<_Editor> {
 
   Widget _currentColor() {
     final current = widget.palette.colors[_color];
-    return container.key(const Key('current-color')).rounded8.border1.borderDivider.ph8.pv6.child(
+    return container.key(const Key('current-color')).card.rounded14.border1.borderCardEdge.ph10.pv6.child(
           row.min.spacing6.children([
-            container.s20.rounded4.border1.borderDivider.color(Color(current.argb)).mk,
-            current.code.text.ink.f14.mk,
+            BeadDot(color: Color(current.argb), size: 22),
+            current.code.text.ink.f14.bold.mk,
+            Icons.expand_more.icon.inkSub.s18.mk,
           ]),
         ).click(onTap: _chooseColor);
   }
@@ -344,27 +347,31 @@ class _EditorState extends ConsumerState<_Editor> {
         ),
       ];
 
-  /// The tools under the canvas on a phone.
+  /// The tools under the canvas on a phone, on a candy card.
   Widget _bottomBar() => SafeArea(
-        child: column.min.crossStretch.ph12.pv8.spacing8.children([
-          _toolChips(),
-          wrap.crossCenter.spacing8.runSpacing4.children([_currentColor(), _replaceButton(), ..._toggles()]),
-        ]),
+        child: container.ph12.pt8.pb10.child(CandyCard(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: column.min.crossStretch.spacing8.children([
+            _toolChips(),
+            wrap.crossCenter.spacing8.runSpacing4.children([_currentColor(), _replaceButton(), ..._toggles()]),
+          ]),
+        )),
       );
 
-  /// The tools beside the canvas in a wide window.
-  Widget _sidePanel() => SingleChildScrollView(
-        child: column.crossStart.p16.spacing12.children([
-          '工具'.text.inkSub.f13.mk,
-          _toolChips(),
-          const Divider(),
-          '颜色'.text.inkSub.f13.mk,
-          row.spacing8.children([_currentColor(), _replaceButton()]),
-          const Divider(),
-          '显示'.text.inkSub.f13.mk,
-          wrap.spacing8.children(_toggles()),
-        ]),
-      );
+  /// The tools beside the canvas in a wide window, grouped on candy cards.
+  Widget _sidePanel() {
+    Widget group(String title, Widget child) => CandyCard(
+          padding: const EdgeInsets.all(14),
+          child: column.crossStart.spacing10.children([title.text.inkSub.f13.bold.mk, child]),
+        );
+    return SingleChildScrollView(
+      child: column.crossStretch.p16.spacing14.children([
+        group('工具', _toolChips()),
+        group('颜色', row.spacing8.children([_currentColor(), _replaceButton()])),
+        group('显示', wrap.spacing8.children(_toggles())),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -392,7 +399,7 @@ class _EditorState extends ConsumerState<_Editor> {
       onPopInvokedWithResult: (didPop, _) => _onPop(didPop),
       child: CallbackShortcuts(bindings: _shortcuts(), child: Focus(autofocus: true, child: Scaffold(
         appBar: AppBar(
-          title: '编辑图纸'.text.f18.medium.mk,
+          title: '编辑图纸'.text.f18.bold.mk,
           actions: [
             IconButton(
               key: const Key('undo'),

@@ -8,6 +8,9 @@ import 'package:pin_dou/features/pattern/pattern_viewport.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/data/project_store.dart';
 
+import 'package:pin_dou/features/common/candy/bead_art.dart';
+import 'package:pin_dou/features/common/candy/candy_card.dart';
+
 import '../helpers/app_harness.dart';
 import '../helpers/projects.dart';
 import '../helpers/viewport.dart';
@@ -126,6 +129,14 @@ void main() {
     expect(enabled(t, 'redo'), isFalse);
     await stroke(t, (10, 10), (14, 10)); // pans
     expect(canSave(t), isFalse);
+    await tearDownApp(t);
+  });
+
+  testWidgets('the tools sit on a candy card and the current color is a bead', (t) async {
+    final id = await seed(t);
+    await openEditor(t, id);
+    expect(find.ancestor(of: find.byKey(const Key('tool-brush')), matching: find.byType(CandyCard)), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('current-color')), matching: find.byType(BeadDot)), findsOneWidget);
     await tearDownApp(t);
   });
 

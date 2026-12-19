@@ -7,7 +7,9 @@ import '../../app/providers.dart';
 import '../../core/boards/usage.dart';
 import '../../core/color/palette.dart';
 import '../../data/project_store.dart';
+import '../../res/colours.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/candy/bead_art.dart';
 import '../common/format.dart';
 import 'project_loader.dart';
 
@@ -53,7 +55,7 @@ class _UsageState extends ConsumerState<_Usage> {
     final rows = usageRows(counts, widget.palette, stock: stock);
     final total = rows.fold(0, (n, r) => n + r.count);
     return Scaffold(
-      appBar: AppBar(title: '用量'.text.f18.medium.mk),
+      appBar: AppBar(title: '用量'.text.f18.bold.mk),
       body: ContentWidth(child: column.crossStretch.children([
         listview.horizontal.h56.ph12.separated8.dataBuilder<String?>(
           [null, ...info.layout.boardIds],
@@ -81,20 +83,23 @@ class _UsageTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stock = switch (usage.stock) {
-      Stock.unknown => null,
-      Stock.missing => '没有'.text.danger.f14.mk,
-      Stock.owned => '有'.text.inkSub.f14.mk,
-      Stock.short => '缺 ${formatThousands(usage.shortBy)}'.text.danger.f14.mk,
-      Stock.enough => '够'.text.inkSub.f14.mk,
+    // Mint when there are beads for it, candy pink when some or all are missing.
+    final (label, ok) = switch (usage.stock) {
+      Stock.unknown => (null, true),
+      Stock.missing => ('没有', false),
+      Stock.owned => ('有', true),
+      Stock.short => ('缺 ${formatThousands(usage.shortBy)}', false),
+      Stock.enough => ('够', true),
     };
     final color = usage.color;
     return container.key(Key('usage-${color.code}')).ph16.pv8.child(
           row.spacing12.children([
-            container.s28.rounded6.border1.borderDivider.color(Color(color.argb)).mk,
-            container.w56.child(color.code.text.ink.f15.medium.mk),
-            container.expanded.child('×${formatThousands(usage.count)}'.text.ink.f15.mk),
-            if (stock != null) stock,
+            BeadDot(color: Color(color.argb), size: 28),
+            container.w56.child(color.code.text.ink.f15.bold.mk),
+            container.expanded.child('×${formatThousands(usage.count)}'.text.ink.f15.pixel.mk),
+            if (label != null)
+              container.color(ok ? Colours.candyMint : Colours.brandSoft).rounded8.ph8.pv2
+                  .child(label.text.ink.f13.bold.mk),
           ]),
         );
   }

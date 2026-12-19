@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/core/color/palette.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
+import 'package:pin_dou/core/grid/grid_raster.dart' show placedArgb;
 import 'package:pin_dou/features/common/candy/bead_art.dart';
 import 'package:pin_dou/features/common/thumbnail.dart';
 import 'package:pin_dou/res/colours.dart';
@@ -39,6 +40,16 @@ void main() {
     expect(px(1, 1), argb(Colours.card), reason: 'corners are outside the round bead');
     expect(px(60, 20), argb(Colours.dot), reason: 'an empty peg');
     expect(px(60, 4), argb(Colours.card));
+  });
+
+  testWidgets('placed beads are drawn faded', (t) async {
+    final g = BeadGrid(2, 1, 't')
+      ..set(0, 0, 1)
+      ..set(1, 0, 1);
+    final (_, px) = (await t.runAsync(
+        () async => read(await renderBeadImage(g, palette, cellPx: 40, placed: (local) => local == 1))))!;
+    expect(px(20, 4), a1);
+    expect(px(60, 4), placedArgb(a1));
   });
 
   testWidgets('tiny cells fall back to full squares', (t) async {

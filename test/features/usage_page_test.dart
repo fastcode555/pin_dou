@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/data/inventory_repository.dart';
 
+import 'package:pin_dou/features/common/candy/bead_art.dart';
+import 'package:pin_dou/res/candy_theme.dart';
+import 'package:pin_dou/res/colours.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/projects.dart';
 
@@ -119,6 +122,24 @@ void main() {
     await openUsage(t, id);
     expect(inRow('A1', '够'), findsOneWidget);
     expect(inRow('H7', '有'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('enough is a mint badge, short a pink one; each color is a bead, counts in the pixel font', (t) async {
+    final id = await seed(t);
+    await stock(t, (r) async {
+      await r.setCount('mard-221', 'A1', 10);
+      await r.setCount('mard-221', 'H7', 1);
+    });
+    await openUsage(t, id);
+    Color? badge(String code, String text) => (t
+            .widget<Container>(find.ancestor(of: inRow(code, text), matching: find.byType(Container)).first)
+            .decoration as BoxDecoration?)
+        ?.color;
+    expect(badge('A1', '够'), Colours.candyMint);
+    expect(badge('H7', '缺 2'), Colours.brandSoft);
+    expect(find.descendant(of: row('A1'), matching: find.byType(BeadDot)), findsOneWidget);
+    expect(t.widget<Text>(inRow('A1', '×5')).style?.fontFamily, pixelFont);
     await tearDownApp(t);
   });
 

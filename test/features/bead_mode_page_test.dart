@@ -7,6 +7,8 @@ import 'package:pin_dou/core/boards/progress.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/data/project_store.dart';
 
+import 'package:pin_dou/res/candy_theme.dart';
+import 'package:pin_dou/res/colours.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/projects.dart';
 import '../helpers/viewport.dart';
@@ -102,6 +104,19 @@ void main() {
     await tapCell(t, 0, 0);
     expect(find.text('A1 · 已拼 0%'), findsOneWidget);
     expect((await stored(t, id)).isPlaced('A1', 0), isFalse);
+    await tearDownApp(t);
+  });
+
+  testWidgets('the percentage is in the pixel font and the chosen color has a pink edge', (t) async {
+    final id = await seed(t);
+    await openBoard(t, id);
+    final title = t.widget<Text>(find.text('A1 · 已拼 0%'));
+    final spans = (title.textSpan! as TextSpan).children!;
+    expect((spans.last as TextSpan).text, '0%');
+    expect(spans.last.style?.fontFamily, pixelFont);
+    await tap(t, find.byKey(const Key('chip-A1')));
+    final chip = t.widget<ChoiceChip>(find.byKey(const Key('chip-A1')));
+    expect(chip.side?.color, Colours.brandSoft);
     await tearDownApp(t);
   });
 

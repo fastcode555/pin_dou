@@ -18,6 +18,8 @@ import 'package:pin_dou/features/project/project_page.dart';
 import 'package:pin_dou/features/project/usage_page.dart';
 
 import 'package:pin_dou/features/common/candy/candy_button.dart';
+import 'package:pin_dou/features/common/candy/bead_art.dart';
+import 'package:pin_dou/features/common/candy/candy_card.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/projects.dart';
 
@@ -115,6 +117,18 @@ void main() {
     expect(inBoard('A2', '50%'), findsOneWidget);
     expect(find.textContaining('已拼 25%'), findsOneWidget);
     expect(find.textContaining('共 5,408 颗'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('board overview draws each board with BeadArtView on a candy card', (t) async {
+    final id = (await t.runAsync(() => seedProject(env, cols: 2)))!;
+    await openProject(t, id);
+    for (final b in ['A1', 'A2']) {
+      expect(find.descendant(of: find.byKey(Key('board-$b')), matching: find.byType(BeadArtView)), findsOneWidget);
+      expect(find.ancestor(of: find.byKey(Key('board-$b')), matching: find.byType(CandyCard)), findsOneWidget);
+    }
+    expect(t.widget(find.byKey(const Key('edit-pattern'))), isA<CandyButton>());
+    expect(t.widget(find.byKey(const Key('usage'))), isA<CandyButton>());
     await tearDownApp(t);
   });
 

@@ -11,10 +11,14 @@ import '../../core/color/palette.dart';
 import '../../core/grid/bead_grid.dart';
 import '../../core/grid/grid_raster.dart';
 import '../../data/project_store.dart';
+import '../../res/candy_theme.dart';
+import '../../res/colours.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/candy/bead_art.dart';
 import '../common/image_codec.dart';
 import '../pattern/pattern_viewport.dart';
 import '../project/project_loader.dart';
+import 'board_celebration.dart';
 import 'screen_awake.dart';
 
 /// F8: beading one board, marking beads as they are placed. The screen stays
@@ -78,6 +82,9 @@ class _BeadModeState extends ConsumerState<_BeadMode> {
   /// This page's progress is the one being kept; every change is saved.
   late final BoardProgress _progress = widget.detail.info.progress.copy();
 
+  /// Boards celebrated while this page is open: each only once.
+  final Set<String> _celebrated = {};
+
   /// Palette index of the color shown alone, others dimmed.
   int? _highlight;
   bool _mirrored = false;
@@ -137,6 +144,7 @@ class _BeadModeState extends ConsumerState<_BeadMode> {
 
   void _setMarks(String board, List<int> locals, bool placed) {
     if (!mounted) return;
+    final before = boardTally(widget.detail.grid, _progress, board);
     setState(() {
       for (final local in locals) {
         _progress.setPlaced(board, local, placed);
@@ -144,6 +152,29 @@ class _BeadModeState extends ConsumerState<_BeadMode> {
     });
     _render();
     _save();
+    final after = boardTally(widget.detail.grid, _progress, board);
+    // Only a board with beads that just became complete; an empty board counts as 100 % but never celebrates.
+    if (after.total > 0 && before.placed < before.total && after.placed == after.total) _celebrate(board);
+  }
+
+  bool _done(String board) {
+    final t = boardTally(widget.detail.grid, _progress, board);
+    return t.placed == t.total;
+  }
+
+  void _celebrate(String board) {
+    if (!_celebrated.add(board)) return;
+    final at = _boards.indexOf(board);
+    final next = [..._boards.skip(at + 1), ..._boards.take(at)].where((b) => !_done(b)).firstOrNull;
+    BoardCelebration.show(
+      context,
+      title: next == null ? '整幅作品完成！' : '$board 拼完啦！',
+      beads: next == null ? 80 : 40,
+      hasNext: next != null,
+      onNext: () {
+        if (mounted && next != null) _switchTo(next);
+      },
+    );
   }
 
   void _tapCell(int x, int y) {
@@ -228,7 +259,8 @@ class _BeadModeState extends ConsumerState<_BeadMode> {
         showCheckmark: false,
         selected: _highlight == c.index,
         onSelected: (_) => _toggleHighlight(c.index),
-        avatar: container.s16.rounded4.border1.borderDivider.color(Color(color.argb)).mk,
+        side: _highlight == c.index ? const BorderSide(color: Colours.brandSoft, width: 2) : null,
+        avatar: BeadDot(color: Color(color.argb), size: 18),
         label: row.min.spacing6.children([
           color.code.text.ink.f14.mk,
           (left == 0 ? '✓' : '剩 $left').text.inkSub.f12.mk,
@@ -240,14 +272,19 @@ class _BeadModeState extends ConsumerState<_BeadMode> {
   @override
   Widget build(BuildContext context) {
     final tally = boardTally(widget.detail.grid, _progress, _board);
-    final title = tally.total == 0 ? '$_board · 空板' : '$_board · 已拼 ${percentOf(tally)}%';
+    final title = tally.total == 0
+        ? '$_board · 空板'.text.f18.bold.mk
+        : textRich.f18.bold.ink.children([
+            TextSpan(text: '$_board · 已拼 '),
+            TextSpan(text: '${percentOf(tally)}%', style: const TextStyle(fontFamily: pixelFont, fontSize: 17)),
+          ]);
     final at = _boards.indexOf(_board);
     final colors = _colors();
     return ScaffoldMessenger(
       key: _messenger,
       child: Scaffold(
         appBar: AppBar(
-          title: title.text.f18.medium.mk,
+          title: title,
           actions: [
             IconButton(
               key: const Key('mirror'),
