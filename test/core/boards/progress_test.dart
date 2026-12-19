@@ -24,6 +24,16 @@ void main() {
     expect(p.isEmpty, isTrue);
   });
 
+  test('boardKey changes only with its own board marks', () {
+    final p = BoardProgress(twoBoards);
+    final a1 = p.boardKey('A1'), a2 = p.boardKey('A2');
+    p.setPlaced('A2', 5, true);
+    expect(p.boardKey('A1'), a1);
+    expect(p.boardKey('A2'), isNot(a2));
+    p.setPlaced('A2', 5, false);
+    expect(p.boardKey('A2'), a2, reason: 'clearing the mark gives the same key back');
+  });
+
   test('empty cells do not count', () {
     final g = filled(twoBoards)..set(52, 0, 0);
     final p = BoardProgress(twoBoards)..setPlaced('A2', 0, true);

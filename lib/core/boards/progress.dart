@@ -57,6 +57,12 @@ class BoardProgress {
     return bits != null && bits[local >> 3] & (1 << (local & 7)) != 0;
   }
 
+  /// [board]'s marks as a comparable value: equal keys mean equal marks.
+  String boardKey(String board) {
+    final bits = _bits[board];
+    return bits == null || bits.every((b) => b == 0) ? '' : base64Encode(bits);
+  }
+
   void setPlaced(String board, int local, bool placed) {
     if (!_ids.contains(board)) throw ArgumentError.value(board, 'board', 'unknown board');
     RangeError.checkValueInInterval(local, 0, _pegs - 1, 'local');

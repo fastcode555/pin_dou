@@ -82,10 +82,15 @@ class BeadArtView extends StatefulWidget {
   final Palette palette;
   final GridRect? region;
 
-  /// Beads already placed, drawn faded (see [paintBeads]). A new function redraws.
+  /// Beads already placed, drawn faded (see [paintBeads]).
   final bool Function(int local)? placed;
 
-  const BeadArtView({super.key, required this.grid, required this.palette, this.region, this.placed});
+  /// What [placed] answers, as a comparable value: the picture is redrawn when it changes. Without one,
+  /// every new [placed] function redraws.
+  final Object? placedKey;
+
+  const BeadArtView(
+      {super.key, required this.grid, required this.palette, this.region, this.placed, this.placedKey});
 
   @override
   State<BeadArtView> createState() => _BeadArtViewState();
@@ -111,7 +116,7 @@ class _BeadArtViewState extends State<BeadArtView> {
     if (old.grid != widget.grid ||
         old.palette != widget.palette ||
         old.region != widget.region ||
-        old.placed != widget.placed) {
+        (widget.placedKey == null ? old.placed != widget.placed : old.placedKey != widget.placedKey)) {
       _render();
     }
   }

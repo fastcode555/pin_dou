@@ -83,6 +83,22 @@ void main() {
     expect(find.byType(RawImage), findsOneWidget);
   });
 
+  testWidgets('a new placed function with the same placedKey does not redraw', (t) async {
+    final g = BeadGrid(312, 312, 't')..set(0, 0, 1);
+    var first = 0, second = 0;
+    Widget view(bool Function(int) placed) => MaterialApp(
+        home: SizedBox(
+            width: 300, height: 300, child: BeadArtView(grid: g, palette: palette, placed: placed, placedKey: 'k')));
+    await t.pumpWidget(view((_) => first++ < 0));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pumpWidget(view((_) => second++ < 0));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pump();
+    expect(first, greaterThan(0));
+    expect(second, 0, reason: 'same key, same picture');
+    expect(find.byType(RawImage), findsOneWidget);
+  });
+
   testWidgets('thumbnailPng draws beads about 320 px wide', (t) async {
     final g = BeadGrid(10, 10, 't')..set(0, 0, 1);
     final (w, px) = (await t.runAsync(() async {

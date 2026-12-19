@@ -182,6 +182,7 @@ class _BoardTile extends StatelessWidget {
           palette: palette,
           region: detail.info.layout.rectOf(board),
           placed: (local) => progress.isPlaced(board, local),
+          placedKey: progress.boardKey(board),
         ))),
         positioned.l2.t2.child(container.ink.rounded8.ph6.pv2.child(board.text.white.f12.bold.pixel.mk)),
         positioned.r2.b2.child(
