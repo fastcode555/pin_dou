@@ -39,7 +39,15 @@ class ProjectsPage extends ConsumerWidget {
             child: '✦ 从一张图片开始 ＋'.text.mk,
           );
           final items = [
-            if (empty) _EmptyCard(button: newWork) else newWork,
+            // Phone-wide, not stretched across a desktop window.
+            if (empty && isWide(context))
+              container.centerLeft.child(container.maxW(520).child(_EmptyCard(button: newWork)))
+            else if (empty)
+              _EmptyCard(button: newWork)
+            else if (isWide(context))
+              container.centerLeft.child(container.maxW(420).child(newWork))
+            else
+              newWork,
             if (empty && list.isNotEmpty) container.pt20.child('先玩玩示例作品 ↓'.text.inkSub.f13.bold.mk),
             if (list.isNotEmpty)
               gridview.croAxisCount(projectGridColumns(MediaQuery.sizeOf(context).width)).ratio75.pt16.pb4

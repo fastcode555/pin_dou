@@ -68,9 +68,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           top: false,
           child: container.ph16.pt4.pb12.child(
             container.card.rounded28.shadow(const [BoxShadow(color: Colours.cardEdge, offset: Offset(0, 4))]).child(
-                  // The pill already keeps clear of the system bar; the bar's own safe-area padding would double it.
+                  // The pill already keeps clear of the system bars; the bar's own safe-area padding (the status
+                  // bar's included) would only add empty space inside it.
                   MediaQuery.removePadding(
                     context: context,
+                    removeTop: true,
                     removeBottom: true,
                     child: NavigationBar(
                       height: 64,

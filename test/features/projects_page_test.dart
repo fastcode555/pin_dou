@@ -8,6 +8,7 @@ import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/data/app_flags.dart';
 import 'package:pin_dou/data/project_store.dart';
 import 'package:pin_dou/features/common/candy/bead_heart.dart';
+import 'package:pin_dou/features/common/candy/candy_card.dart';
 import 'package:pin_dou/features/import/import_page.dart';
 import 'package:pin_dou/features/projects/project_card.dart';
 
@@ -102,6 +103,23 @@ void main() {
       await tearDownApp(t);
     });
   }
+
+  testWidgets('in a wide window the new-work button keeps a button width', (t) async {
+    t.setWindowSize(const Size(1280, 800));
+    await create(t, '我的');
+    await pumpApp(t);
+    await settle(t);
+    expect(t.getSize(find.byKey(const Key('new-project'))).width, lessThanOrEqualTo(420));
+    await tearDownApp(t);
+  });
+
+  testWidgets('in a wide window the heart card keeps a card width', (t) async {
+    t.setWindowSize(const Size(1280, 800));
+    await pumpApp(t);
+    await settle(t);
+    expect(t.getSize(find.byType(CandyCard).first).width, lessThanOrEqualTo(520));
+    await tearDownApp(t);
+  });
 
   testWidgets('tapping 新建 twice opens one import page', (t) async {
     await pumpApp(t);

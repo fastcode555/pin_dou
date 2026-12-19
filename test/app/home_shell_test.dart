@@ -83,6 +83,17 @@ void main() {
     expect(find.byKey(const Key('nav-bead')), findsOneWidget);
   });
 
+  testWidgets('the pill keeps its height under a status bar', (tester) async {
+    tester.setWindowSize(const Size(400, 800));
+    tester.view.padding = const FakeViewPadding(top: 44, bottom: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 44, bottom: 24);
+    final env = TestEnv();
+    addTearDown(env.dispose);
+    await tester.pumpWidget(env.app());
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(NavigationBar)).height, 64);
+  });
+
   testWidgets('pages sit on the pegboard, tabs and pushed pages alike', (tester) async {
     Debouncer.instance.resetForTest();
     final env = TestEnv();
