@@ -3,7 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
-import '../res/colours.dart';
+import '../res/candy_theme.dart';
 
 class PinDouApp extends StatelessWidget {
   final GoRouter router;
@@ -24,11 +24,7 @@ class PinDouApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colours.brand),
-        scaffoldBackgroundColor: Colours.bg,
-        useMaterial3: true,
-      ),
+      theme: buildCandyTheme(),
       builder: (context, child) {
         Tailwind.instance.init(context);
         return child ?? const SizedBox.shrink();

@@ -9,7 +9,7 @@ import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/features/export/pattern_image.dart';
 
 void main() {
-  const a1 = 0xFF102030, h7 = 0xFFF0E0D0, ink = 0xFF222222;
+  const a1 = 0xFF102030, h7 = 0xFFF0E0D0, ink = 0xFF4A2F2A;
   final palette = Palette('t', 'T', 2.6, [
     PaletteColor('A1', 'a', a1),
     PaletteColor('H7', 'b', h7),
