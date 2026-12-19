@@ -44,3 +44,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 .superpowers/
+
+# Full-size sample drawings (tool/samples/draw_samples.py); only the 600 px copies are committed.
+assets/samples/src/

@@ -93,6 +93,8 @@ flutter:
 
   assets:
     - assets/palettes/
+    # Sample works seeded on first launch (tool/samples/).
+    - assets/samples/
     # CJK glyphs for exported PDFs (Droid Sans Fallback, Apache-2.0).
     - assets/fonts/
 

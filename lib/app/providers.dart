@@ -15,6 +15,7 @@ import '../data/project_store.dart';
 import '../data/settings_repository.dart';
 import '../features/common/thumbnail_migration.dart';
 import '../features/generate/isolate_generator.dart';
+import '../features/samples/sample_seeder.dart';
 
 /// App documents directory; overridden in main() and in tests.
 final storageRootProvider = Provider<Directory>((ref) => throw UnimplementedError());
@@ -98,9 +99,16 @@ final sampleIdsProvider = StreamProvider<Set<int>>((ref) => ref
     .watch(kSampleProjectIds)
     .map((v) => {for (final s in (v ?? '').split(',')) if (int.tryParse(s.trim()) case final id?) id}));
 
-/// Work started once after the first frame: redrawing old thumbnails as beads.
-/// Tests override it with a no-op.
+/// Work started once after the first frame: creating the sample works on a
+/// first launch, then redrawing old thumbnails as beads. Tests override it
+/// with a no-op unless they ask for it.
 final startupTasksProvider = Provider<Future<void> Function()>((ref) => () async {
+      await seedSamples(
+        store: ref.read(projectStoreProvider),
+        bundle: rootBundle,
+        palette: (id) => ref.read(paletteProvider(id).future),
+        flags: ref.read(appFlagsProvider),
+      );
       await migrateThumbnails(
         store: ref.read(projectStoreProvider),
         palette: (id) => ref.read(paletteProvider(id).future),

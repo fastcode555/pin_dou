@@ -1,0 +1,20 @@
+[
+  {
+    "name": "猫头鹰",
+    "source": "owl.png",
+    "grid": "owl.grid",
+    "paletteId": "mard-221",
+    "boardPegs": 52,
+    "cols": 1,
+    "rows": 1
+  },
+  {
+    "name": "小猫",
+    "source": "kitten.png",
+    "grid": "kitten.grid",
+    "paletteId": "mard-221",
+    "boardPegs": 52,
+    "cols": 1,
+    "rows": 1
+  }
+]
