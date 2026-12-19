@@ -72,7 +72,7 @@
 
 ---
 
-### 任务 1：颜色、字体和主题
+### Task 1: 颜色、字体和主题
 
 **文件：**
 - 修改：`lib/res/colours.dart`、`lib/res/tailwind_ext.g.dart`、`lib/app/app.dart`、`pubspec.yaml`
@@ -148,7 +148,7 @@ testWidgets('theme gives buttons the brand colour and dialogs round corners', (t
 
 ---
 
-### 任务 2：糖果部件
+### Task 2: 糖果部件
 
 **文件：**
 - 新建：
@@ -218,7 +218,7 @@ testWidgets('CandyGroup puts a divider between rows', (t) async { /* 3 行 → 2
 
 ---
 
-### 任务 3：豆子画法 BeadArt 与豆子缩略图
+### Task 3: 豆子画法 BeadArt 与豆子缩略图
 
 **文件：**
 - 新建：`lib/features/common/candy/bead_art.dart`
@@ -276,7 +276,7 @@ test('thumbnailPng draws beads', () async {
 
 ---
 
-### 任务 4：应用标记与旧缩略图迁移
+### Task 4: 应用标记与旧缩略图迁移
 
 **文件：**
 - 新建：`lib/data/app_flags.dart`、`lib/features/common/thumbnail_migration.dart`
@@ -329,7 +329,7 @@ test('second run does nothing', () async {
 
 ---
 
-### 任务 5：导航栏、首页和空状态插图
+### Task 5: 导航栏、首页和空状态插图
 
 **文件：**
 - 新建：`lib/features/common/candy/bead_heart.dart`
@@ -400,7 +400,7 @@ testWidgets('home does not overflow at text scale 1.3', (t) async {
 
 ---
 
-### 任务 6：示例作品
+### Task 6: 示例作品
 
 **文件：**
 - 新建：
@@ -473,7 +473,7 @@ test('sample grids are 52×52 and use the bundled palette', () async { ... });
 
 ---
 
-### 任务 7：新建流程页面换装（导入、去背景、尺寸、生成）
+### Task 7: 新建流程页面换装（导入、去背景、尺寸、生成）
 
 **文件：**
 - 修改：
@@ -501,7 +501,7 @@ test('sample grids are 52×52 and use the bundled palette', () async { ... });
 
 ---
 
-### 任务 8：生成页的豆子图纸与冒出动画
+### Task 8: 生成页的豆子图纸与冒出动画
 
 **文件：**
 - 修改：`lib/features/generate/compare_view.dart`、`lib/features/generate/generate_page.dart`
@@ -545,7 +545,7 @@ testWidgets('the pattern side shows beads', (t) async {
 
 ---
 
-### 任务 9：作品页、分板、编辑器、拼豆模式换装，加拼完庆祝
+### Task 9: 作品页、分板、编辑器、拼豆模式换装，加拼完庆祝
 
 **文件：**
 - 修改：
@@ -605,7 +605,7 @@ testWidgets('board overview draws each board with BeadArtView', (t) async { ... 
 
 ---
 
-### 任务 10：导出、库存、设置、关于、色值修正换装
+### Task 10: 导出、库存、设置、关于、色值修正换装
 
 **文件：**
 - 修改：
@@ -630,7 +630,7 @@ testWidgets('board overview draws each board with BeadArtView', (t) async { ... 
 
 ---
 
-### 任务 11：人工验收截图
+### Task 11: 人工验收截图
 
 - [ ] **第 1 步：** 在 macOS 上用 debug 版运行，用一个全新的数据目录，走完以下页面，各截一张图：
   - 首次打开的首页（心形 + 示例作品）；
