@@ -93,6 +93,20 @@ void main() {
     expect(px(right, bottom), _blue);
   });
 
+  testWidgets('regenerating fades over the previous pattern, not from blank', (t) async {
+    final red = await solid(t, _red), blue = await solid(t, _blue);
+    await t.pumpWidget(view(red));
+    await t.pumpWidget(view(blue, reveal: false));
+    red.dispose(); // the page lets go of the old pattern as soon as the new one is in
+    await t.pump(const Duration(milliseconds: 75));
+    final px = (await pixels(t))(right, bottom);
+    expect(px >> 16 & 0xFF, greaterThan(0x40), reason: 'the old red still shows under the fade');
+    expect(px >> 8 & 0xFF, lessThan(0x10), reason: 'no grey background showing through');
+    await t.pump(const Duration(milliseconds: 100));
+    expect((await pixels(t))(right, bottom), _blue);
+    expect(t.binding.transientCallbackCount, 0);
+  });
+
   testWidgets('no animation when animations are disabled', (t) async {
     final red = await solid(t, _red);
     await t.pumpWidget(view(null, reduce: true));

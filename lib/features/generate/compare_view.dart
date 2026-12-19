@@ -21,8 +21,9 @@ class CompareView extends StatefulWidget {
   final double maxHeight;
 
   /// How a newly arrived [pattern] appears: rows popping out from the top
-  /// (600 ms) when true, a 150 ms fade when false; at once when animations
-  /// are disabled.
+  /// (600 ms) when true, a 150 ms fade over the previous pattern when false;
+  /// at once when animations are disabled. The view keeps its own handles, so
+  /// the caller may dispose a pattern as soon as it hands over a new one.
   final bool reveal;
 
   const CompareView({
@@ -49,18 +50,46 @@ class _CompareViewState extends State<CompareView> with SingleTickerProviderStat
   double _split = 0.5;
 
   /// 0..1 through the current entrance; 1 when nothing is running.
-  late final AnimationController _entrance = AnimationController(vsync: this, value: 1);
+  late final AnimationController _entrance = AnimationController(vsync: this, value: 1)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed) _dropPrevious();
+    });
   bool _revealing = false;
+
+  /// Our own handles on the pattern shown and, while it fades in, the one before it.
+  ui.Image? _current;
+  ui.Image? _previous;
+
+  @override
+  void initState() {
+    super.initState();
+    _current = widget.pattern?.clone();
+  }
+
+  void _dropPrevious() {
+    _previous?.dispose();
+    _previous = null;
+  }
 
   @override
   void didUpdateWidget(CompareView old) {
     super.didUpdateWidget(old);
-    if (widget.pattern == null || widget.pattern == old.pattern) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (widget.pattern == old.pattern) return;
+    _dropPrevious();
+    final arrived = widget.pattern?.clone();
+    if (arrived == null || MediaQuery.disableAnimationsOf(context)) {
+      _current?.dispose();
+      _current = arrived;
       _entrance.value = 1;
       return;
     }
     _revealing = widget.reveal;
+    if (_revealing) {
+      _current?.dispose();
+    } else {
+      _previous = _current;
+    }
+    _current = arrived;
     _entrance.duration = _revealing ? _revealTime : _fadeTime;
     _entrance.forward(from: 0);
   }
@@ -68,6 +97,8 @@ class _CompareViewState extends State<CompareView> with SingleTickerProviderStat
   @override
   void dispose() {
     _entrance.dispose();
+    _dropPrevious();
+    _current?.dispose();
     super.dispose();
   }
 
@@ -94,7 +125,8 @@ class _CompareViewState extends State<CompareView> with SingleTickerProviderStat
               srcW: widget.srcW,
               srcH: widget.srcH,
               composition: widget.composition,
-              pattern: widget.pattern,
+              pattern: _current,
+              previous: _previous,
               gridW: widget.gridW,
               gridH: widget.gridH,
               split: _split,
@@ -113,6 +145,9 @@ class _ComparePainter extends CustomPainter {
   final int srcH;
   final Composition composition;
   final ui.Image? pattern;
+
+  /// Drawn under [pattern] while it fades in.
+  final ui.Image? previous;
   final int gridW;
   final int gridH;
   final double split;
@@ -128,6 +163,7 @@ class _ComparePainter extends CustomPainter {
     required this.srcH,
     required this.composition,
     required this.pattern,
+    required this.previous,
     required this.gridW,
     required this.gridH,
     required this.split,
@@ -206,6 +242,10 @@ class _ComparePainter extends CustomPainter {
       return;
     }
     if (!revealing) {
+      final prev = previous;
+      if (prev != null) {
+        canvas.drawImageRect(prev, Rect.fromLTWH(0, 0, prev.width.toDouble(), prev.height.toDouble()), frame, paint);
+      }
       canvas.drawImageRect(pat, whole, frame, paint..color = Color.fromRGBO(0, 0, 0, entrance));
       return;
     }
@@ -245,6 +285,7 @@ class _ComparePainter extends CustomPainter {
   bool shouldRepaint(_ComparePainter old) =>
       old.original != original ||
       old.pattern != pattern ||
+      old.previous != previous ||
       old.composition != composition ||
       old.split != split ||
       old.entrance != entrance ||
