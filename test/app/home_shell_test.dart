@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
@@ -81,6 +82,19 @@ void main() {
     expect(bar.bottom, lessThan(800), reason: 'lifted off the bottom edge');
     // The selected tab is marked with a small candy-pink bead.
     expect(find.byKey(const Key('nav-bead')), findsOneWidget);
+  });
+
+  testWidgets('status bar icons are dark on the light pegboard, with or without an app bar', (tester) async {
+    Debouncer.instance.resetForTest();
+    final env = TestEnv();
+    addTearDown(env.dispose);
+    await tester.pumpWidget(env.app());
+    await tester.pumpAndSettle();
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+    await tester.tap(find.byKey(const Key('new-project')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
   });
 
   testWidgets('the pill keeps its height under a status bar', (tester) async {

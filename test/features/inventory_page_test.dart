@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pin_dou/features/common/candy/candy_dialog.dart';
 import 'package:pin_dou/data/inventory_repository.dart';
 
 import 'package:pin_dou/features/common/candy/bead_art.dart';
@@ -122,7 +123,7 @@ void main() {
     await t.enterText(find.byType(TextField).last, '-3');
     await tap(t, find.text('确定'));
     expect(find.text('请输入 0 或正整数'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CandyDialog), findsOneWidget);
 
     await t.enterText(find.byType(TextField).last, 'abc');
     await tap(t, find.text('确定'));
@@ -130,7 +131,7 @@ void main() {
 
     await t.enterText(find.byType(TextField).last, '40');
     await tap(t, find.text('确定'));
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CandyDialog), findsNothing);
     final entries = (await t.runAsync(() => repo.watch('mard-221').first))!;
     expect(entries['A1']!.owned, isTrue);
     expect(entries['A1']!.count, 40);

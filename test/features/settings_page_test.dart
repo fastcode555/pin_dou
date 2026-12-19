@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pin_dou/features/common/candy/candy_dialog.dart';
 import 'package:pin_dou/core/boards/board_layout.dart';
 import 'package:pin_dou/core/boards/print_plan.dart';
 import 'package:pin_dou/data/settings_repository.dart';
@@ -69,7 +70,7 @@ void main() {
     expect(find.textContaining('量一下 52 钉板'), findsOneWidget);
     await t.enterText(find.byType(TextField), '130.05');
     await tap(t, find.text('确定'));
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CandyDialog), findsNothing);
     expect(find.text('2.55 mm'), findsOneWidget);
     expect((await stored(t)).pitchMm, closeTo(2.55, 1e-9));
 
@@ -77,7 +78,7 @@ void main() {
     await t.enterText(find.byType(TextField), '200');
     await tap(t, find.text('确定'));
     expect(find.text('数值超出范围，请重新测量'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CandyDialog), findsOneWidget);
     expect((await stored(t)).pitchMm, closeTo(2.55, 1e-9));
     await tearDownApp(t);
   });

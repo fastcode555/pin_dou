@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pin_dou/features/common/candy/candy_dialog.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
 import 'package:pin_dou/features/import/image_importer.dart';
@@ -116,7 +117,7 @@ void main() {
     expect(importer.sources, [ImportSource.camera]);
     expect(find.text('从相册选择'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CandyDialog), findsNothing);
     await tearDownApp(t);
   });
 

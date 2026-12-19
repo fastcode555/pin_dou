@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pin_dou/features/common/candy/candy_dialog.dart';
 import 'package:pin_dou/core/imaging/raster.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
@@ -341,7 +342,7 @@ void main() {
     await openBackground(t, redSquare());
     await press(t, 'bg-skip', until: () => shown(find.text('尺寸与构图')));
     await back(t);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CandyDialog), findsNothing);
     expect(find.byKey(const Key('page-background')), findsOneWidget);
     expect(draft(t), isNotNull);
     await tearDownApp(t);

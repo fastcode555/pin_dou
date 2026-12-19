@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
@@ -27,7 +28,8 @@ class PinDouApp extends StatelessWidget {
       theme: buildCandyTheme(),
       builder: (context, child) {
         Tailwind.instance.init(context);
-        return child ?? const SizedBox.shrink();
+        // Pages without an app bar (the tabs) get dark status bar icons too.
+        return AnnotatedRegion<SystemUiOverlayStyle>(value: candyOverlayStyle, child: child ?? const SizedBox.shrink());
       },
     );
   }

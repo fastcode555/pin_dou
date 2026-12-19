@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
-import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/color/palette.dart';
 import '../../data/inventory_repository.dart';
@@ -10,7 +9,10 @@ import '../../data/settings_repository.dart';
 import '../../res/candy_theme.dart';
 import '../../res/colours.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/adaptive.dart';
 import '../common/candy/bead_art.dart';
+import '../common/candy/candy_button.dart';
+import '../common/candy/candy_dialog.dart';
 import '../common/palette_switcher.dart';
 
 /// F10: which beads I own, per palette.
@@ -181,8 +183,8 @@ class _CountDialogState extends State<_CountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: '设置数量'.text.f18.medium.mk,
+    return CandyDialog(
+      title: '设置数量',
       content: TextField(
         controller: _controller,
         autofocus: true,
@@ -194,8 +196,8 @@ class _CountDialogState extends State<_CountDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: '取消'.text.mk),
-        TextButton(onPressed: _submit, child: '确定'.text.brand.mk),
+        CandyButton(style: CandyButtonStyle.secondary, onPressed: () => Navigator.pop(context), child: '取消'.text.mk),
+        CandyButton(style: CandyButtonStyle.primary, onPressed: _submit, child: '确定'.text.mk),
       ],
     );
   }

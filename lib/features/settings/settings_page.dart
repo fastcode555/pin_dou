@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
-import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/boards/board_layout.dart';
 import '../../core/boards/print_plan.dart';
 import '../../data/palette_repository.dart';
 import '../../data/settings_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/adaptive.dart';
 import '../common/candy/candy_group.dart';
 import '../common/format.dart';
 import '../common/number_dialog.dart';
@@ -84,15 +84,14 @@ class SettingsPage extends ConsumerWidget {
       showModalBottomSheet<T>(
         context: context,
         builder: (context) => SafeArea(
-          child: column.min.children([
-            container.p16.child(title.text.ink.f16.medium.mk),
+          child: container.ph16.pb16.child(CandyGroup(title: title, children: [
             for (final e in options.entries)
               ListTile(
-                title: e.value.text.ink.f15.mk,
-                trailing: e.key == current ? Icons.check.icon.brand.s20.mk : null,
+                title: e.value.text.ink.f15.bold.mk,
+                trailing: e.key == current ? Icons.check_circle.icon.brand.s22.mk : null,
                 onTap: () => Navigator.pop(context, e.key),
               ),
-          ]),
+          ])),
         ),
       );
 }

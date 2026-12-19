@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pin_dou/features/common/candy/candy_dialog.dart';
 import 'package:pin_dou/core/boards/board_layout.dart';
 import 'package:pin_dou/core/boards/progress.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
@@ -85,7 +86,7 @@ void main() {
 
   Future<void> retune(WidgetTester t, {String item = '调整参数'}) async {
     await chooseMenu(t, item);
-    await settleUntil(t, () => shown(find.byType(GeneratePage)) || shown(find.byType(AlertDialog)));
+    await settleUntil(t, () => shown(find.byType(GeneratePage)) || shown(find.byType(CandyDialog)));
   }
 
   ProjectStore store() => ProjectStore(env.db, env.root);
@@ -245,7 +246,7 @@ void main() {
         name: '小狗', board: BoardType.pegs104, params: ProcessParams.forPreset(Preset.pet))))!;
     await openProject(t, id);
     await retune(t);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CandyDialog), findsNothing);
     expect(find.byType(GeneratePage), findsOneWidget);
     expect(find.text('小狗'), findsOneWidget);
     final d = container(t).read(draftProvider)!;

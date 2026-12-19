@@ -6,8 +6,8 @@ import '../../data/project_store.dart';
 import 'thumbnail.dart';
 
 /// Redraws every stored thumbnail in the current style ([kThumbStyleVersion]), once: projects saved
-/// before the candy look have square-pixel thumbnails, and the first bead ones were too large. A project that cannot be read is
-/// skipped; the style is marked done either way.
+/// before the candy look have square-pixel thumbnails, and the first bead ones were too large. A project
+/// that cannot be read is skipped; the style is marked done either way.
 Future<void> migrateThumbnails({
   required ProjectStore store,
   required Future<Palette> Function(String id) palette,

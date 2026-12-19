@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'colours.dart';
 
@@ -8,6 +9,13 @@ const String pixelFont = 'Silkscreen';
 const double cardRadius = 20;
 const double buttonRadius = 22;
 const double smallRadius = 14;
+
+/// Dark status bar icons over the light pegboard (Android icons; iOS reads statusBarBrightness).
+const SystemUiOverlayStyle candyOverlayStyle = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+);
 
 /// The candy-bead look for the Material widgets pages use directly: buttons,
 /// chips, sliders, switches, dialogs, sheets, snack bars, app bars and navigation.
@@ -43,6 +51,8 @@ ThemeData buildCandyTheme() {
       elevation: 0,
       scrolledUnderElevation: 0,
       foregroundColor: Colours.ink,
+      // A transparent bar would otherwise pick white icons.
+      systemOverlayStyle: candyOverlayStyle,
       centerTitle: false,
       titleTextStyle: TextStyle(color: Colours.ink, fontSize: 18, fontWeight: FontWeight.w800),
     ),
@@ -103,6 +113,19 @@ ThemeData buildCandyTheme() {
       shape: rounded(cardRadius),
       titleTextStyle: const TextStyle(color: Colours.ink, fontSize: 18, fontWeight: FontWeight.w800),
       contentTextStyle: const TextStyle(color: Colours.ink, fontSize: 15, height: 1.5),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: Colours.card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 3,
+      shadowColor: Colours.cardEdge,
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(smallRadius),
+        side: const BorderSide(color: Colours.cardEdge, width: 2),
+      ),
+      textStyle: const TextStyle(color: Colours.ink, fontSize: 15, fontWeight: FontWeight.w600),
+      iconColor: Colours.ink,
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: Colours.bg,

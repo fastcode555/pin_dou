@@ -6,7 +6,9 @@ import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/features/common/candy/bead_logo.dart';
 import 'package:pin_dou/features/common/candy/candy_button.dart';
+import 'package:pin_dou/features/common/candy/bead_art.dart';
 import 'package:pin_dou/features/common/candy/candy_card.dart';
+import 'package:pin_dou/features/common/candy/candy_dialog.dart';
 import 'package:pin_dou/features/common/candy/candy_group.dart';
 import 'package:pin_dou/features/common/candy/pegboard_background.dart';
 import 'package:pin_dou/res/colours.dart';
@@ -115,5 +117,22 @@ void main() {
     expect(find.text('默认'), findsOneWidget);
     expect(find.byType(Divider), findsNWidgets(2));
     expect(find.byType(CandyCard), findsOneWidget);
+  });
+
+  testWidgets('CandyDialog: a bead row, the title, the content and equal candy buttons', (t) async {
+    await t.pumpWidget(wrap(CandyDialog(
+      title: '删除作品',
+      content: const Text('此操作不可恢复。'),
+      actions: [
+        CandyButton(style: CandyButtonStyle.secondary, onPressed: () {}, child: const Text('取消')),
+        CandyButton(style: CandyButtonStyle.danger, onPressed: () {}, child: const Text('删除')),
+      ],
+    )));
+    expect(find.text('删除作品'), findsOneWidget);
+    expect(find.text('此操作不可恢复。'), findsOneWidget);
+    expect(find.descendant(of: find.byType(CandyDialog), matching: find.byType(BeadDot)), findsNWidgets(3));
+    final buttons = find.byType(CandyButton);
+    expect(t.getSize(buttons.first).width, t.getSize(buttons.last).width);
+    expect(t.getSize(buttons.first).width, greaterThan(100), reason: 'the buttons share the row');
   });
 }

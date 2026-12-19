@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pin_dou/features/common/candy/candy_dialog.dart';
 import 'package:pin_dou/data/color_override_repository.dart';
 
 import 'package:pin_dou/features/common/candy/bead_art.dart';
@@ -59,11 +60,11 @@ void main() {
     await t.enterText(find.byKey(const Key('override-hex')), '#12');
     await tap(t, find.text('保存'));
     expect(find.text('请输入 6 位十六进制颜色，如 #FFD785'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CandyDialog), findsOneWidget);
 
     await t.enterText(find.byKey(const Key('override-hex')), 'ffd785');
     await tap(t, find.text('保存'));
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CandyDialog), findsNothing);
     expect(find.text('A25'), findsOneWidget);
     expect(find.text('#FFD785'), findsOneWidget);
 

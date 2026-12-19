@@ -50,4 +50,14 @@ void main() {
     expect(theme.appBarTheme.backgroundColor, Colors.transparent);
     expect(pixelFont, 'Silkscreen');
   });
+
+  test('theme: dark status bar icons, popup menus as candy cards', () {
+    final theme = buildCandyTheme();
+    expect(theme.appBarTheme.systemOverlayStyle!.statusBarIconBrightness, Brightness.dark);
+    expect(theme.appBarTheme.systemOverlayStyle!.statusBarBrightness, Brightness.light, reason: 'iOS: dark text');
+    expect(theme.popupMenuTheme.color, Colours.card);
+    final shape = theme.popupMenuTheme.shape! as RoundedRectangleBorder;
+    expect(shape.side.color, Colours.cardEdge);
+    expect(shape.borderRadius, BorderRadius.circular(smallRadius));
+  });
 }

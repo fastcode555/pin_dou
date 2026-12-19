@@ -3,6 +3,7 @@ import 'package:flutter_tailwind/flutter_tailwind.dart';
 
 import '../../core/color/palette.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/candy/bead_art.dart';
 
 /// Lets the user pick a palette color; returns its palette index, or null
 /// when dismissed. [used] (palette indices, most used first) is offered first.
@@ -44,7 +45,7 @@ class _Swatches extends StatelessWidget {
         for (final i in indices)
           container.key(Key('swatch-${palette.colors[i].code}')).w48.child(
                 column.min.spacing2.children([
-                  container.s32.rounded6.border1.borderDivider.color(Color(palette.colors[i].argb)).mk,
+                  BeadDot(color: Color(palette.colors[i].argb), size: 32),
                   palette.colors[i].code.text.ink.f11.mk,
                 ]),
               ).click(onTap: () => Navigator.pop(context, i), debounce: false),

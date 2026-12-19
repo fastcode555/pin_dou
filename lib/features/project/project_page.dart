@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
-import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/boards/progress.dart';
 import '../../core/color/palette.dart';
@@ -11,10 +10,12 @@ import '../../data/project_store.dart';
 import '../../data/settings_repository.dart';
 import '../../res/colours.dart';
 import '../../res/tailwind_ext.dart';
-import '../common/format.dart';
+import '../common/adaptive.dart';
 import '../common/candy/bead_art.dart';
 import '../common/candy/candy_button.dart';
 import '../common/candy/candy_card.dart';
+import '../common/candy/candy_dialog.dart';
+import '../common/format.dart';
 import '../create/draft.dart';
 import 'project_loader.dart';
 
@@ -63,11 +64,13 @@ class _ProjectViewState extends ConsumerState<_ProjectView> {
     if (warning != null) {
       final go = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => CandyDialog(
           content: warning.text.ink.f15.mk,
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: '取消'.text.mk),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: '继续'.text.mk),
+            CandyButton(
+                style: CandyButtonStyle.secondary, onPressed: () => Navigator.pop(context, false), child: '取消'.text.mk),
+            CandyButton(
+                style: CandyButtonStyle.primary, onPressed: () => Navigator.pop(context, true), child: '继续'.text.mk),
           ],
         ),
       );

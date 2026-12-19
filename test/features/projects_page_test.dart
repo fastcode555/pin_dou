@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:pin_dou/features/common/candy/candy_dialog.dart';
+import 'package:pin_dou/features/common/candy/candy_button.dart';
+import 'package:pin_dou/features/common/candy/candy_group.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/data/app_flags.dart';
 import 'package:pin_dou/data/project_store.dart';
@@ -194,14 +197,16 @@ void main() {
     await t.tap(find.text('重命名'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '   ');
+    Debouncer.instance.resetForTest(); // a person takes longer than 500 ms to type a name
     await t.tap(find.text('确定'));
     await settle(t);
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CandyDialog), findsOneWidget);
     expect(find.text('名称不能为空，且不超过 40 个字'), findsOneWidget);
     await t.enterText(find.byType(TextField), '大熊猫');
+    Debouncer.instance.resetForTest();
     await t.tap(find.text('确定'));
     await settle(t);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CandyDialog), findsNothing);
     expect(find.text('大熊猫'), findsOneWidget);
     await tearDownApp(t);
   });
@@ -212,6 +217,7 @@ void main() {
     await settle(t);
     await t.tap(find.byKey(Key('more-$id')));
     await t.pumpAndSettle();
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.byType(CandyGroup)), findsOneWidget);
     await t.tap(find.text('复制'));
     await settle(t);
     expect(find.text('小猫 副本'), findsOneWidget);
@@ -225,7 +231,8 @@ void main() {
     await t.tap(find.text('删除'));
     await t.pumpAndSettle();
     expect(find.text('删除「小猫 副本」？此操作不可恢复。'), findsOneWidget);
-    await t.tap(find.widgetWithText(TextButton, '删除'));
+    Debouncer.instance.resetForTest();
+    await t.tap(find.widgetWithText(CandyButton, '删除'));
     await settle(t);
     expect(find.text('小猫 副本'), findsNothing);
     expect(find.text('小猫'), findsOneWidget);

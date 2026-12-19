@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
-import '../common/candy/bead_art.dart';
-import '../common/candy/candy_group.dart';
-import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../core/color/palette.dart';
 import '../../data/settings_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/adaptive.dart';
+import '../common/candy/bead_art.dart';
+import '../common/candy/candy_button.dart';
+import '../common/candy/candy_dialog.dart';
+import '../common/candy/candy_group.dart';
 import '../common/palette_switcher.dart';
 
 /// Per-palette hex corrections to match the physical bead cards.
@@ -128,8 +130,8 @@ class _AddOverrideDialogState extends State<_AddOverrideDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: '添加修正'.text.f18.medium.mk,
+  Widget build(BuildContext context) => CandyDialog(
+        title: '添加修正',
         content: column.min.spacing12.children([
           TextField(
             key: const Key('override-code'),
@@ -145,8 +147,8 @@ class _AddOverrideDialogState extends State<_AddOverrideDialog> {
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: '取消'.text.mk),
-          TextButton(onPressed: _save, child: '保存'.text.brand.mk),
+          CandyButton(style: CandyButtonStyle.secondary, onPressed: () => Navigator.pop(context), child: '取消'.text.mk),
+          CandyButton(style: CandyButtonStyle.primary, onPressed: _save, child: '保存'.text.mk),
         ],
       );
 }

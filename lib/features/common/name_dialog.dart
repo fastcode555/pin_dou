@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
 import '../../data/project_store.dart';
-import '../../res/tailwind_ext.dart';
+import 'candy/candy_button.dart';
+import 'candy/candy_dialog.dart';
 
 /// Asks for a project name; returns the trimmed name, or null when cancelled.
 /// [onSubmit] runs before the dialog closes; an [ArgumentError] from it keeps
@@ -51,8 +52,8 @@ class _NameDialogState extends State<_NameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: widget.title.text.f18.medium.mk,
+  Widget build(BuildContext context) => CandyDialog(
+        title: widget.title,
         content: TextField(
           controller: _controller,
           autofocus: true,
@@ -60,8 +61,8 @@ class _NameDialogState extends State<_NameDialog> {
           onSubmitted: (_) => _submit(),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: '取消'.text.mk),
-          TextButton(onPressed: _submit, child: '确定'.text.brand.mk),
+          CandyButton(style: CandyButtonStyle.secondary, onPressed: () => Navigator.pop(context), child: '取消'.text.mk),
+          CandyButton(style: CandyButtonStyle.primary, onPressed: _submit, child: '确定'.text.mk),
         ],
       );
 }

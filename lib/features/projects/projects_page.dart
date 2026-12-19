@@ -3,15 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
-import '../common/adaptive.dart';
 import '../../app/providers.dart';
 import '../../data/project_store.dart';
 import '../../data/settings_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/adaptive.dart';
 import '../common/candy/bead_heart.dart';
 import '../common/candy/bead_logo.dart';
 import '../common/candy/candy_button.dart';
 import '../common/candy/candy_card.dart';
+import '../common/candy/candy_dialog.dart';
+import '../common/candy/candy_group.dart';
 import '../common/name_dialog.dart';
 import 'project_card.dart';
 
@@ -77,13 +79,18 @@ class ProjectsPage extends ConsumerWidget {
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
-        child: column.children([
-          for (final a in const ['重命名', '复制', '删除'])
+        child: container.ph16.pb16.child(CandyGroup(children: [
+          for (final (a, icon) in const [
+            ('重命名', Icons.edit_outlined),
+            ('复制', Icons.copy_outlined),
+            ('删除', Icons.delete_outline),
+          ])
             ListTile(
-              title: a.text.f16.mk,
+              leading: a == '删除' ? icon.icon.danger.s22.mk : icon.icon.inkSub.s22.mk,
+              title: a == '删除' ? a.text.danger.f16.bold.mk : a.text.ink.f16.bold.mk,
               onTap: () => Navigator.pop(context, a),
             ),
-        ]),
+        ])),
       ),
     );
     if (!context.mounted || action == null) return;
@@ -95,13 +102,16 @@ class ProjectsPage extends ConsumerWidget {
       case '删除':
         final ok = await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            content: '删除「${p.name}」？此操作不可恢复。'.text.ink.f15.mk,
+          builder: (context) => CandyDialog(
+            title: '删除作品',
+            content: '删除「${p.name}」？此操作不可恢复。'.text.ink.f15.center.mk,
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: '取消'.text.mk),
-              TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: '删除'.text.danger.mk),
+              CandyButton(
+                  style: CandyButtonStyle.secondary,
+                  onPressed: () => Navigator.pop(context, false),
+                  child: '取消'.text.mk),
+              CandyButton(
+                  style: CandyButtonStyle.danger, onPressed: () => Navigator.pop(context, true), child: '删除'.text.mk),
             ],
           ),
         );

@@ -16,6 +16,7 @@ import '../../res/tailwind_ext.dart';
 import '../common/adaptive.dart';
 import '../common/candy/bead_art.dart';
 import '../common/candy/candy_card.dart';
+import '../common/candy/candy_group.dart';
 import '../common/image_codec.dart';
 import '../common/thumbnail.dart';
 import '../create/discard_dialog.dart';
@@ -243,15 +244,17 @@ class _EditorState extends ConsumerState<_Editor> {
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
-            container.ph16.pb8.child('把哪个颜色换掉？'.text.ink.f16.medium.mk),
-            for (final i in used)
-              ListTile(
-                key: Key('replace-from-${widget.palette.colors[i].code}'),
-                leading: container.s28.rounded6.border1.borderDivider.color(Color(widget.palette.colors[i].argb)).mk,
-                title: '${widget.palette.colors[i].code} · ${counts[i]} 颗'.text.ink.f15.mk,
-                onTap: () => Navigator.pop(context, i),
-              ),
+            CandyGroup(title: '把哪个颜色换掉？', children: [
+              for (final i in used)
+                ListTile(
+                  key: Key('replace-from-${widget.palette.colors[i].code}'),
+                  leading: BeadDot(color: Color(widget.palette.colors[i].argb), size: 28),
+                  title: '${widget.palette.colors[i].code} · ${counts[i]} 颗'.text.ink.f15.mk,
+                  onTap: () => Navigator.pop(context, i),
+                ),
+            ]),
           ],
         ),
       ),

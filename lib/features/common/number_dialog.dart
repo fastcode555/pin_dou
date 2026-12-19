@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
 import '../../res/tailwind_ext.dart';
+import 'candy/candy_button.dart';
+import 'candy/candy_dialog.dart';
 
 /// Asks for one number. [validate] returns an error message, or null when the value is
 /// acceptable. Resolves to the accepted value, or null if cancelled.
@@ -56,8 +58,8 @@ class _NumberDialogState extends State<_NumberDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: widget.title.text.f18.medium.mk,
+  Widget build(BuildContext context) => CandyDialog(
+        title: widget.title,
         content: column.min.crossStart.spacing12.children([
           widget.message.text.inkSub.f14.mk,
           TextField(
@@ -68,8 +70,8 @@ class _NumberDialogState extends State<_NumberDialog> {
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: '取消'.text.mk),
-          TextButton(onPressed: _submit, child: '确定'.text.brand.mk),
+          CandyButton(style: CandyButtonStyle.secondary, onPressed: () => Navigator.pop(context), child: '取消'.text.mk),
+          CandyButton(style: CandyButtonStyle.primary, onPressed: _submit, child: '确定'.text.mk),
         ],
       );
 }
