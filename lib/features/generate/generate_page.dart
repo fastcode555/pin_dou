@@ -15,6 +15,7 @@ import '../../core/imaging/generation.dart';
 import '../../core/imaging/raster.dart';
 import '../../data/inventory_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/candy/candy_button.dart';
 import '../common/adaptive.dart';
 import '../common/format.dart';
 import '../common/image_codec.dart';
@@ -201,7 +202,7 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: _nothingOwnedHint.text.mk)),
     );
-    final save = FilledButton(onPressed: canSave ? () => _save(d, st) : null, child: '保存'.text.mk);
+    final save = CandyButton(expand: true, onPressed: canSave ? () => _save(d, st) : null, child: '保存'.text.mk);
     final wide = isWide(context);
 
     return PopScope(
@@ -209,7 +210,7 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
       onPopInvokedWithResult: (didPop, _) => _onPop(didPop, d),
       child: Scaffold(
         appBar: AppBar(
-          title: (d.name ?? '生成图纸').text.f18.medium.mk,
+          title: (d.name ?? '生成图纸').text.f18.bold.mk,
           actions: [
             TextButton(
               onPressed: _saving ? null : () => context.push('/create/size?from=generate'),

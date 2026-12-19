@@ -8,6 +8,7 @@ import 'package:pin_dou/core/imaging/raster.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
 
+import 'package:pin_dou/features/common/candy/candy_button.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/images.dart';
 
@@ -102,6 +103,13 @@ void main() {
     await t.runAsync(env.dispose);
     await t.binding.setSurfaceSize(null);
   }
+
+  testWidgets('next is a candy button and the tools are choice chips', (t) async {
+    await openBackground(t, solidImage(40, 30, 0xFF3366CC));
+    expect(t.widget(find.byKey(const Key('bg-next'))), isA<CandyButton>());
+    expect(t.widget(find.byKey(const Key('tool-wand'))), isA<ChoiceChip>());
+    await tearDownApp(t);
+  });
 
   testWidgets('skip keeps the image and goes on to size', (t) async {
     final img = redSquare();

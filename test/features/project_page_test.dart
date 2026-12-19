@@ -17,6 +17,7 @@ import 'package:pin_dou/features/generate/size_page.dart';
 import 'package:pin_dou/features/project/project_page.dart';
 import 'package:pin_dou/features/project/usage_page.dart';
 
+import 'package:pin_dou/features/common/candy/candy_button.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/projects.dart';
 
@@ -234,7 +235,7 @@ void main() {
     final id = (await t.runAsync(() => seedProject(env, params: ProcessParams.forPreset(Preset.pet))))!;
     await openProject(t, id);
     await retune(t);
-    FilledButton save() => t.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+    CandyButton save() => t.widget<CandyButton>(find.widgetWithText(CandyButton, '保存'));
     expect(find.textContaining('种颜色'), findsOneWidget);
     expect(save().onPressed, isNull);
     await tap(t, find.text('风景'));

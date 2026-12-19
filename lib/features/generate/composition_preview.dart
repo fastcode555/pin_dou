@@ -7,6 +7,7 @@ import 'package:flutter_tailwind/flutter_tailwind.dart';
 
 import '../../core/boards/board_layout.dart';
 import '../../core/imaging/compose.dart';
+import '../../res/candy_theme.dart';
 import '../../res/colours.dart';
 
 /// The board array with the image placed per [composition]. One finger pans,
@@ -79,15 +80,18 @@ class _CompositionPreviewState extends State<CompositionPreview> {
           widget.onChanged(c);
         },
         onScaleEnd: (_) => _live = null,
-        child: CustomPaint(
-          size: Size(w, h),
-          painter: _PreviewPainter(
-            image: widget.image,
-            srcW: widget.srcW,
-            srcH: widget.srcH,
-            layout: widget.layout,
-            composition: widget.composition,
-            labelStyle: ts.f11.white.mk,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(cardRadius),
+          child: CustomPaint(
+            size: Size(w, h),
+            painter: _PreviewPainter(
+              image: widget.image,
+              srcW: widget.srcW,
+              srcH: widget.srcH,
+              layout: widget.layout,
+              composition: widget.composition,
+              labelStyle: ts.f11.white.mk,
+            ),
           ),
         ),
       )));

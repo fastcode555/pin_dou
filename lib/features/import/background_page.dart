@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 import 'package:go_router/go_router.dart';
 
+import '../common/candy/candy_button.dart';
 import '../common/adaptive.dart';
 import '../../core/imaging/background.dart';
 import '../../core/imaging/raster.dart';
@@ -115,7 +116,7 @@ class _BackgroundPageState extends ConsumerState<BackgroundPage> {
       child: Scaffold(
         key: const Key('page-background'),
         appBar: AppBar(
-          title: '去背景'.text.f18.medium.mk,
+          title: '去背景'.text.f18.bold.mk,
           actions: [
             TextButton(
               key: const Key('bg-skip'),
@@ -162,8 +163,9 @@ class _BackgroundPageState extends ConsumerState<BackgroundPage> {
         ]),
         bottomNavigationBar: SafeArea(
           child: container.ph(barInset(context)).pv8.child(
-            FilledButton(
+            CandyButton(
               key: const Key('bg-next'),
+              expand: true,
               onPressed: _busy ? null : () => Debouncer.instance.doubleClickCheck(_next),
               child: '下一步'.text.mk,
             ),

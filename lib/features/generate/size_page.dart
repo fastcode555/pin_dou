@@ -14,6 +14,9 @@ import '../../core/imaging/raster.dart';
 import '../../data/settings_repository.dart';
 import '../../res/tailwind_ext.dart';
 import '../../platform/platform_caps.dart';
+import '../common/candy/candy_button.dart';
+import '../common/candy/candy_card.dart';
+import '../common/candy/candy_choices.dart';
 import '../common/adaptive.dart';
 import '../common/format.dart';
 import '../common/image_codec.dart';
@@ -155,53 +158,36 @@ class _SizePageState extends ConsumerState<SizePage> {
     final controls = column.crossStart.p16.spacing12.children([
       _StatsCard(gw: gw, gh: gh, wCm: wCm, hCm: hCm, beads: beads),
       '板型'.text.inkSub.f13.mk,
-      SegmentedButton<BoardType>(
-        segments: [
-          for (final b in BoardType.values)
-            ButtonSegment(value: b, label: '${b.pegs} 钉'.text.mk),
-        ],
-        selected: {d.board},
-        showSelectedIcon: false,
-        onSelectionChanged: (v) => _setBoard(v.single, s),
+      CandyChoices<BoardType>(
+        options: [for (final b in BoardType.values) (b, '${b.pegs} 钉')],
+        selected: d.board,
+        onSelected: (v) => _setBoard(v, s),
       ),
       '方式'.text.inkSub.f13.mk,
-      SegmentedButton<bool>(
-        segments: [
-          ButtonSegment(value: false, label: '按板数'.text.mk),
-          ButtonSegment(value: true, label: '按宽度'.text.mk),
-        ],
-        selected: {_byWidth},
-        showSelectedIcon: false,
-        onSelectionChanged: (v) => setState(() => _byWidth = v.single),
+      CandyChoices<bool>(
+        options: const [(false, '按板数'), (true, '按宽度')],
+        selected: _byWidth,
+        onSelected: (v) => setState(() => _byWidth = v),
       ),
       if (_byWidth) _widthRow(d, s) else _stepperRow(d),
       if (_limitNote != null) _limitNote!.text.danger.f13.mk,
       '构图'.text.inkSub.f13.mk,
-      SegmentedButton<FitMode>(
-        segments: [
-          ButtonSegment(value: FitMode.cover, label: '铺满'.text.mk),
-          ButtonSegment(value: FitMode.contain, label: '完整放入'.text.mk),
-        ],
-        selected: {d.composition.fit},
-        showSelectedIcon: false,
+      CandyChoices<FitMode>(
+        options: const [(FitMode.cover, '铺满'), (FitMode.contain, '完整放入')],
+        selected: d.composition.fit,
         // Switching mode starts from a centred, unzoomed placement.
-        onSelectionChanged: (v) =>
-            notifier.setComposition(Composition(fit: v.single, align: d.composition.align)),
+        onSelected: (v) => notifier.setComposition(Composition(fit: v, align: d.composition.align)),
       ),
       _zoomRow(d),
       if (d.composition.fit == FitMode.contain || d.composition.zoom < 1)
-        SegmentedButton<GridAlign>(
-          segments: [
-            ButtonSegment(value: GridAlign.center, label: '居中'.text.mk),
-            ButtonSegment(value: GridAlign.topLeft, label: '左上'.text.mk),
-          ],
-          selected: {d.composition.align},
-          showSelectedIcon: false,
-          onSelectionChanged: (v) =>
-              notifier.setComposition(d.composition.copyWith(align: v.single)),
+        CandyChoices<GridAlign>(
+          options: const [(GridAlign.center, '居中'), (GridAlign.topLeft, '左上')],
+          selected: d.composition.align,
+          onSelected: (v) => notifier.setComposition(d.composition.copyWith(align: v)),
         ),
     ]);
-    final next = FilledButton(
+    final next = CandyButton(
+      expand: true,
       onPressed: () => Debouncer.instance.doubleClickCheck(
           () => _fromGenerate ? context.pop() : context.push('/create/generate?from=size')),
       child: '下一步'.text.mk,
@@ -213,7 +199,7 @@ class _SizePageState extends ConsumerState<SizePage> {
       canPop: _fromGenerate || widget.from == 'background' || !d.dirty || _leaving,
       onPopInvokedWithResult: (didPop, _) => _onPop(didPop, d),
       child: Scaffold(
-        appBar: AppBar(title: '尺寸与构图'.text.f18.medium.mk),
+        appBar: AppBar(title: '尺寸与构图'.text.f18.bold.mk),
         body: isWide(context)
             ? TwoPane(
                 main: LayoutBuilder(
@@ -330,12 +316,13 @@ class _StatsCard extends StatelessWidget {
       {required this.gw, required this.gh, required this.wCm, required this.hCm, required this.beads});
 
   @override
-  Widget build(BuildContext context) => container.card.rounded12.p12.wInfinity.child(
-        column.crossStart.spacing4.children([
+  Widget build(BuildContext context) => CandyCard(
+        padding: const EdgeInsets.all(14),
+        child: container.wInfinity.child(column.crossStart.spacing4.children([
           '$gw × $gh 格'.text.ink.f18.bold.mk,
           '成品约 ${wCm.toStringAsFixed(1)} × ${hCm.toStringAsFixed(1)} cm（含收缩）'.text.ink.f14.mk,
           '预计 ~${formatThousands(beads)} 颗'.text.ink.f14.mk,
           if (math.max(gw, gh) < 104) '照片建议 ≥ 104 格'.text.inkSub.f13.mk,
-        ]),
+        ])),
       );
 }

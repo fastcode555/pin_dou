@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../platform/platform_caps.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/candy/candy_card.dart';
 import '../common/image_codec.dart';
 import '../create/draft.dart';
 import 'image_importer.dart';
@@ -63,7 +64,7 @@ class _ImportPageState extends ConsumerState<ImportPage> {
   Widget build(BuildContext context) {
     final caps = ref.watch(platformCapsProvider);
     return Scaffold(
-      appBar: AppBar(title: '新建作品'.text.f18.medium.mk),
+      appBar: AppBar(title: '新建作品'.text.f18.bold.mk),
       body: column.crossStretch.p20.spacing16.children([
         _SourceCard(
           icon: Icons.photo_library_outlined,
@@ -94,10 +95,13 @@ class _SourceCard extends StatelessWidget {
   const _SourceCard({required this.icon, required this.title, required this.enabled, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => container.card.rounded12.cardShadow.p20
-      .child(row.spacing12.children([
-        icon.icon.brand.s28.mk,
-        title.text.ink.f16.medium.mk,
-      ]))
-      .click(onTap: enabled ? onTap : null);
+  Widget build(BuildContext context) => CandyCard(
+        onTap: enabled ? onTap : null,
+        padding: const EdgeInsets.all(18),
+        child: row.spacing14.children([
+          container.s48.brandSoft.rounded14.center.child(icon.icon.white.s26.mk),
+          container.expanded.child(title.text.ink.f17.bold.mk),
+          Icons.chevron_right.icon.inkSub.s24.mk,
+        ]),
+      );
 }

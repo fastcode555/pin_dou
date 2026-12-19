@@ -16,6 +16,8 @@ import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
 import 'package:pin_dou/features/generate/generate_page.dart';
 
+import 'package:pin_dou/features/common/candy/candy_button.dart';
+import 'package:pin_dou/features/common/candy/candy_card.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/images.dart';
 
@@ -86,13 +88,22 @@ void main() {
     await settle(t);
   }
 
-  FilledButton saveButton(WidgetTester t) => t.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+  CandyButton saveButton(WidgetTester t) => t.widget<CandyButton>(find.widgetWithText(CandyButton, '保存'));
 
   Future<void> tearDownApp(WidgetTester t) async {
     await t.pumpWidget(const SizedBox());
     await t.runAsync(env.dispose);
     await t.binding.setSurfaceSize(null);
   }
+
+  testWidgets('the parameter groups sit on candy cards and smoothing is chips', (t) async {
+    await openGenerate(t);
+    expect(find.ancestor(of: find.text('颜色数'), matching: find.byType(CandyCard)), findsOneWidget);
+    expect(find.ancestor(of: find.text('轮廓'), matching: find.byType(CandyCard)), findsOneWidget);
+    expect(find.ancestor(of: find.text('强'), matching: find.byType(ChoiceChip)), findsOneWidget);
+    expect(find.widgetWithText(CandyButton, '保存'), findsOneWidget);
+    await tearDownApp(t);
+  });
 
   testWidgets('generates on open and shows stats', (t) async {
     await openGenerate(t);
@@ -252,7 +263,7 @@ void main() {
     await openGenerate(t, window: const Size(1280, 800));
     expect(find.byType(TwoPane), findsOneWidget);
     expect(t.getTopLeft(find.byType(ParamPanel)).dx, greaterThan(920));
-    expect(t.getTopLeft(find.widgetWithText(FilledButton, '保存')).dx, greaterThan(920));
+    expect(t.getTopLeft(find.widgetWithText(CandyButton, '保存')).dx, greaterThan(920));
     expect(t.getRect(find.byKey(const Key('compare-view'))).right, lessThanOrEqualTo(920));
     expect(t.getSize(find.byKey(const Key('compare-view'))).height, greaterThan(400));
     await tearDownApp(t);

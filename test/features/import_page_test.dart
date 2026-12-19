@@ -11,6 +11,7 @@ import 'package:pin_dou/features/create/draft.dart';
 import 'package:pin_dou/features/import/image_importer.dart';
 import 'package:pin_dou/platform/platform_caps.dart';
 
+import 'package:pin_dou/features/common/candy/candy_card.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/images.dart';
 
@@ -69,6 +70,13 @@ void main() {
     await openImport(t);
     expect(find.text('从相册选择'), findsOneWidget);
     expect(find.text('拍照'), findsOneWidget);
+    await tearDownApp(t);
+  });
+
+  testWidgets('the sources are candy cards', (t) async {
+    await openImport(t);
+    expect(find.ancestor(of: find.text('从相册选择'), matching: find.byType(CandyCard)), findsOneWidget);
+    expect(find.ancestor(of: find.text('拍照'), matching: find.byType(CandyCard)), findsOneWidget);
     await tearDownApp(t);
   });
 

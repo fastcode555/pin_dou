@@ -15,6 +15,8 @@ import 'package:pin_dou/features/common/image_codec.dart';
 import 'package:pin_dou/features/create/draft.dart';
 import 'package:pin_dou/features/generate/generate_page.dart';
 
+import 'package:pin_dou/features/common/candy/candy_button.dart';
+import 'package:pin_dou/features/common/candy/candy_card.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/images.dart';
 
@@ -68,6 +70,17 @@ void main() {
     await t.runAsync(env.dispose);
     await t.binding.setSurfaceSize(null);
   }
+
+  testWidgets('options are candy chips, stats sit on a candy card, next is a candy button', (t) async {
+    await openSize(t, solidImage(400, 300, 0xFF336699));
+    for (final label in ['104 钉', '按宽度', '完整放入']) {
+      expect(find.ancestor(of: find.text(label), matching: find.byType(ChoiceChip)), findsOneWidget, reason: label);
+    }
+    expect(find.byType(SegmentedButton<bool>), findsNothing);
+    expect(find.ancestor(of: find.textContaining('成品约'), matching: find.byType(CandyCard)), findsOneWidget);
+    expect(find.widgetWithText(CandyButton, '下一步'), findsOneWidget);
+    await tearDownApp(t);
+  });
 
   testWidgets('shows grid size, finished size and bead estimate', (t) async {
     await openSize(t, solidImage(400, 300, 0xFF336699));
@@ -278,11 +291,11 @@ void main() {
     await openSize(t, solidImage(400, 300, 0xFF336699), window: const Size(1280, 800));
     expect(find.byType(TwoPane), findsOneWidget);
     expect(t.getTopLeft(find.byKey(const Key('slider-zoom'))).dx, greaterThan(920));
-    expect(t.getTopLeft(find.widgetWithText(FilledButton, '下一步')).dx, greaterThan(920));
+    expect(t.getTopLeft(find.widgetWithText(CandyButton, '下一步')).dx, greaterThan(920));
     expect(t.getRect(find.byKey(const Key('composition-preview'))).right, lessThanOrEqualTo(920));
     // The preview uses the height the window has, not the phone's 300.
     expect(t.getSize(find.byKey(const Key('composition-preview'))).height, greaterThan(400));
-    await tap(t, find.widgetWithText(FilledButton, '下一步'));
+    await tap(t, find.widgetWithText(CandyButton, '下一步'));
     expect(find.byKey(const Key('compare-view')), findsOneWidget);
     await tearDownApp(t);
   });

@@ -4,6 +4,8 @@ import 'package:flutter_tailwind/flutter_tailwind.dart';
 import '../../core/imaging/bilateral.dart';
 import '../../core/imaging/params.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/candy/candy_card.dart';
+import '../common/candy/candy_choices.dart';
 import '../common/palette_switcher.dart';
 
 const _presetLabels = {
@@ -51,75 +53,63 @@ class ParamPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = params;
-    return column.crossStretch.spacing8.children([
-      '风格'.text.inkSub.f13.mk,
-      wrap.spacing8.runSpacing8.children([
-        for (final preset in Preset.values)
-          ChoiceChip(
-            label: _presetLabels[preset]!.text.mk,
-            selected: p.preset == preset,
-            // Choosing a style (again) resets every slider to its defaults.
-            onSelected: (_) => _set(ProcessParams.forPreset(preset).copyWith(onlyOwned: p.onlyOwned)),
-          ),
+    Widget group(List<Widget> children) => CandyCard(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          child: column.crossStretch.spacing8.children(children),
+        );
+    Widget toggle(String title, bool value, ValueChanged<bool>? onChanged, {Widget? subtitle}) => SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: title.text.ink.f15.mk,
+          subtitle: subtitle,
+          value: value,
+          onChanged: onChanged,
+        );
+    return column.crossStretch.spacing12.children([
+      group([
+        '风格'.text.inkSub.f13.bold.mk,
+        CandyChoices<Preset>(
+          options: [for (final preset in Preset.values) (preset, _presetLabels[preset]!)],
+          selected: p.preset,
+          // Choosing a style (again) resets every slider to its defaults.
+          onSelected: (preset) => _set(ProcessParams.forPreset(preset).copyWith(onlyOwned: p.onlyOwned)),
+        ),
+        _slider('颜色数', 'colorCount', p.colorCount, 2, 40, (v) => p.copyWith(colorCount: v)),
+        _slider('对比度', 'contrast', p.contrast, -50, 50, (v) => p.copyWith(contrast: v)),
+        _slider('饱和度', 'saturation', p.saturation, -50, 50, (v) => p.copyWith(saturation: v)),
+        _slider('亮度', 'brightness', p.brightness, -50, 50, (v) => p.copyWith(brightness: v)),
       ]),
-      _slider('颜色数', 'colorCount', p.colorCount, 2, 40, (v) => p.copyWith(colorCount: v)),
-      _slider('对比度', 'contrast', p.contrast, -50, 50, (v) => p.copyWith(contrast: v)),
-      _slider('饱和度', 'saturation', p.saturation, -50, 50, (v) => p.copyWith(saturation: v)),
-      _slider('亮度', 'brightness', p.brightness, -50, 50, (v) => p.copyWith(brightness: v)),
-      '平滑'.text.inkSub.f13.mk,
-      SegmentedButton<Smoothing>(
-        segments: [
-          for (final s in Smoothing.values) ButtonSegment(value: s, label: _smoothingLabels[s]!.text.mk),
-        ],
-        selected: {p.smoothing},
-        showSelectedIcon: false,
-        onSelectionChanged: (v) => _set(p.copyWith(smoothing: v.single)),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: '轮廓'.text.ink.f15.mk,
-        value: p.outline,
-        onChanged: (v) => _set(p.copyWith(outline: v)),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: '漫画线条'.text.ink.f15.mk,
-        subtitle: '加深眼睛、嘴等图里已有的深色线'.text.inkSub.f12.mk,
-        value: p.comic,
-        onChanged: (v) => _set(p.copyWith(comic: v)),
-      ),
-      if (p.comic) _slider('线条强度', 'comicStrength', p.comicStrength, 0, 100, (v) => p.copyWith(comicStrength: v)),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: '每格取多数色'.text.ink.f15.mk,
-        subtitle: '边缘更干净，适合卡通图；照片可能偏色'.text.inkSub.f12.mk,
-        value: p.majority,
-        onChanged: (v) => _set(p.copyWith(majority: v)),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: '孤豆清理'.text.ink.f15.mk,
-        subtitle: p.dither ? '抖动时不做孤豆清理'.text.inkSub.f12.mk : null,
-        value: !p.dither && p.orphanThreshold >= 2,
-        onChanged: p.dither ? null : (v) => _set(p.copyWith(orphanThreshold: v ? 2 : 1)),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: '抖动'.text.ink.f15.mk,
-        value: p.dither,
-        onChanged: (v) => _set(p.copyWith(dither: v)),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: '只用我有的颜色'.text.ink.f15.mk,
-        subtitle: ownedCount == null ? null : '库存里有 $ownedCount 种'.text.inkSub.f12.mk,
-        value: p.onlyOwned,
-        onChanged: ownedCount == null
-            ? null
-            : (v) => v && ownedCount == 0 ? onNothingOwned() : _set(p.copyWith(onlyOwned: v)),
-      ),
-      '色卡'.text.inkSub.f13.mk,
-      PaletteSwitcher(selected: paletteId, onChanged: onPaletteChanged),
+      group([
+        '平滑'.text.inkSub.f13.bold.mk,
+        CandyChoices<Smoothing>(
+          options: [for (final s in Smoothing.values) (s, _smoothingLabels[s]!)],
+          selected: p.smoothing,
+          onSelected: (v) => _set(p.copyWith(smoothing: v)),
+        ),
+        toggle('轮廓', p.outline, (v) => _set(p.copyWith(outline: v))),
+        toggle('漫画线条', p.comic, (v) => _set(p.copyWith(comic: v)),
+            subtitle: '加深眼睛、嘴等图里已有的深色线'.text.inkSub.f12.mk),
+        if (p.comic)
+          _slider('线条强度', 'comicStrength', p.comicStrength, 0, 100, (v) => p.copyWith(comicStrength: v)),
+        toggle('每格取多数色', p.majority, (v) => _set(p.copyWith(majority: v)),
+            subtitle: '边缘更干净，适合卡通图；照片可能偏色'.text.inkSub.f12.mk),
+        toggle('孤豆清理', !p.dither && p.orphanThreshold >= 2,
+            p.dither ? null : (v) => _set(p.copyWith(orphanThreshold: v ? 2 : 1)),
+            subtitle: p.dither ? '抖动时不做孤豆清理'.text.inkSub.f12.mk : null),
+        toggle('抖动', p.dither, (v) => _set(p.copyWith(dither: v))),
+      ]),
+      group([
+        toggle(
+          '只用我有的颜色',
+          p.onlyOwned,
+          ownedCount == null
+              ? null
+              : (v) => v && ownedCount == 0 ? onNothingOwned() : _set(p.copyWith(onlyOwned: v)),
+          subtitle: ownedCount == null ? null : '库存里有 $ownedCount 种'.text.inkSub.f12.mk,
+        ),
+        '色卡'.text.inkSub.f13.bold.mk,
+        PaletteSwitcher(selected: paletteId, onChanged: onPaletteChanged),
+        container.h6.mk,
+      ]),
     ]);
   }
 
