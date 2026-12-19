@@ -44,9 +44,10 @@ class CandyButton extends StatelessWidget {
       child: PressDepth(
         depth: enabled ? 5 : 0,
         onTap: onPressed,
-        builder: (depth) => container.rounded22.ph20.color(face).minH(48).center
+        // Centred on its own height (factor 1): a bottom bar or any loose slot must not stretch it.
+        builder: (depth) => container.rounded22.ph20.color(face).minH(48)
             .shadow([BoxShadow(color: edge, offset: Offset(0, depth))])
-            .child(expand ? row.center.children([Flexible(child: label)]) : label),
+            .child(Center(heightFactor: 1, widthFactor: expand ? null : 1, child: label)),
       ),
     );
   }

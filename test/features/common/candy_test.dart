@@ -63,6 +63,15 @@ void main() {
     expect(t.getSize(find.byType(CandyButton)).width, 300);
   });
 
+  testWidgets('CandyButton keeps its own height where it may grow, as in a bottom bar', (t) async {
+    for (final expand in [false, true]) {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(bottomNavigationBar: CandyButton(expand: expand, onPressed: () {}, child: const Text('下一步'))),
+      ));
+      expect(t.getSize(find.byType(CandyButton)).height, lessThan(60), reason: 'expand: $expand');
+    }
+  });
+
   testWidgets('a tappable CandyCard sinks while pressed', (t) async {
     var taps = 0;
     await t.pumpWidget(wrap(CandyCard(onTap: () => taps++, child: const Text('卡片'))));
