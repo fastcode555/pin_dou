@@ -147,6 +147,20 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('tapping a card twice opens one project page', (t) async {
+    await t.runAsync(() => seedProject(env, name: '小猫'));
+    await pumpApp(t);
+    await settle(t);
+    Debouncer.instance.resetForTest();
+    await t.tap(find.byType(ProjectCard));
+    await t.tap(find.byType(ProjectCard), warnIfMissed: false);
+    for (var i = 0; i < 6; i++) {
+      await settle(t);
+    }
+    expect(find.byKey(const Key('page-project'), skipOffstage: false), findsOneWidget);
+    await tearDownApp(t);
+  });
+
   testWidgets('lists projects newest first with summary', (t) async {
     await create(t, '旧');
     await create(t, '新');

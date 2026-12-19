@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/features/common/candy/bead_logo.dart';
 import 'package:pin_dou/features/common/candy/candy_button.dart';
@@ -34,6 +35,9 @@ Future<int Function(int, int)> pixels(WidgetTester t, Finder finder) async {
 }
 
 void main() {
+  // Candy taps are debounced across the app (500 ms of wall-clock time).
+  setUp(Debouncer.instance.resetForTest);
+
   testWidgets('CandyButton sinks while pressed and calls back', (t) async {
     var taps = 0;
     await t.pumpWidget(wrap(CandyButton(onPressed: () => taps++, child: const Text('开始'))));

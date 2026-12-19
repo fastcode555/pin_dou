@@ -60,12 +60,14 @@ void main() {
       await t.pumpWidget(host(onNext: () => next++));
       await t.tap(find.text('go'));
       await t.pumpAndSettle();
+      Debouncer.instance.resetForTest();
       await t.tap(find.text('留在这里'));
       await t.pumpAndSettle();
       expect(find.text('A1 拼完啦！'), findsNothing);
       expect(next, 0);
       await t.tap(find.text('go'));
       await t.pumpAndSettle();
+      Debouncer.instance.resetForTest();
       await t.tap(find.text('下一块'));
       await t.pumpAndSettle();
       expect(find.text('A1 拼完啦！'), findsNothing);

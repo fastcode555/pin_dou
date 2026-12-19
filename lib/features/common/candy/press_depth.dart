@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_tailwind/flutter_tailwind.dart' show Debouncer;
 
 /// Shared press behaviour of candy buttons and cards: the face sinks by
 /// [depth] while pressed (90 ms) and its thickness shrinks to nothing.
@@ -30,7 +31,8 @@ class _PressDepthState extends State<PressDepth> {
       onPointerCancel: (_) => _set(false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
+        // Debounced like flutter_tailwind's `.click`: a double tap must not open a page twice.
+        onTap: widget.onTap == null ? null : () => Debouncer.instance.doubleClickCheck(widget.onTap),
         child: Padding(
           padding: EdgeInsets.only(bottom: widget.depth),
           child: TweenAnimationBuilder<double>(

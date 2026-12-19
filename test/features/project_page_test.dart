@@ -159,6 +159,17 @@ void main() {
     await tearDownApp(t);
   });
 
+  testWidgets('tapping a board twice opens one bead page', (t) async {
+    final id = (await t.runAsync(() => seedProject(env, cols: 2)))!;
+    await openProject(t, id);
+    Debouncer.instance.resetForTest();
+    await t.tap(find.byKey(const Key('board-A2')));
+    await t.tap(find.byKey(const Key('board-A2')), warnIfMissed: false);
+    await settleUntil(t, () => shown(find.byKey(const Key('page-bead'))));
+    expect(find.byType(BeadModePage, skipOffstage: false), findsOneWidget);
+    await tearDownApp(t);
+  });
+
   testWidgets('edit and usage open their pages', (t) async {
     final id = (await t.runAsync(() => seedProject(env)))!;
     await openProject(t, id);
