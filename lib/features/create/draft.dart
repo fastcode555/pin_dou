@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/boards/board_layout.dart';
+import '../../core/color/color_set.dart';
 import '../../core/color/palette.dart';
 import '../../core/grid/bead_grid.dart';
 import '../../core/imaging/compose.dart';
 import '../../core/imaging/params.dart';
 import '../../core/imaging/raster.dart';
+import '../../data/app_flags.dart';
 import '../../data/project_store.dart';
 import '../common/format.dart';
 import '../common/image_codec.dart';
@@ -29,6 +31,9 @@ class Draft {
   final Composition composition;
   final ProcessParams params;
 
+  /// The color set (of [paletteId]) the pattern is limited to; null for the whole palette.
+  final int? colorSetId;
+
   /// Changed since it was started, opened or last saved.
   final bool dirty;
 
@@ -43,6 +48,7 @@ class Draft {
     required this.rows,
     required this.composition,
     required this.params,
+    this.colorSetId,
     required this.dirty,
   });
 
@@ -55,6 +61,7 @@ class Draft {
         rows: rows,
         params: params,
         composition: composition,
+        colorSetId: colorSetId,
       );
 
   Draft copyWith({
@@ -68,6 +75,7 @@ class Draft {
     int? rows,
     Composition? composition,
     ProcessParams? params,
+    Object? colorSetId = _keep,
     bool? dirty,
   }) =>
       Draft(
@@ -81,24 +89,33 @@ class Draft {
         rows: rows ?? this.rows,
         composition: composition ?? this.composition,
         params: params ?? this.params,
+        colorSetId: identical(colorSetId, _keep) ? this.colorSetId : colorSetId as int?,
         dirty: dirty ?? this.dirty,
       );
 }
+
+/// [Draft.copyWith]'s "leave as it is", so that null can clear the color set.
+const _keep = Object();
 
 class DraftNotifier extends Notifier<Draft?> {
   @override
   Draft? build() => null;
 
-  /// New draft from an imported image; palette and board come from settings.
+  /// New draft from an imported image; board and palette come from settings, unless a color set was used
+  /// last ([kLastColorSetId]) and still exists: then that set and its palette.
   Future<void> start({required RgbaImage source, required Uint8List sourcePng}) async {
     final settings = await ref.read(settingsProvider.future);
+    final lastId = int.tryParse(await ref.read(appFlagsProvider).read(kLastColorSetId) ?? '');
+    final sets = lastId == null ? const <ColorSet>[] : await ref.read(colorSetRepositoryProvider).all();
+    final last = sets.where((s) => s.id == lastId).firstOrNull;
     final aspect = source.width / source.height;
     final (cols, rows) = aspect >= 1.5 ? (2, 1) : (aspect <= 1 / 1.5 ? (1, 2) : (1, 1));
     final board = settings.defaultBoard;
     state = Draft(
       source: source,
       sourcePng: sourcePng,
-      paletteId: settings.defaultPaletteId,
+      paletteId: last?.paletteId ?? settings.defaultPaletteId,
+      colorSetId: last?.id,
       board: board,
       cols: math.min(cols, board.maxPerSide),
       rows: math.min(rows, board.maxPerSide),
@@ -126,6 +143,7 @@ class DraftNotifier extends Notifier<Draft?> {
       rows: s.rows,
       composition: s.composition,
       params: s.params,
+      colorSetId: s.colorSetId,
       dirty: false,
     );
   }
@@ -145,7 +163,17 @@ class DraftNotifier extends Notifier<Draft?> {
 
   void setParams(ProcessParams p) => _edit((d) => d.copyWith(params: p));
 
-  void setPalette(String id) => _edit((d) => d.copyWith(paletteId: id));
+  /// The whole of palette [id]; new works start from it too.
+  Future<void> setPalette(String id) {
+    _edit((d) => d.copyWith(paletteId: id, colorSetId: null));
+    return ref.read(appFlagsProvider).write(kLastColorSetId, '');
+  }
+
+  /// Only the colors of [set]; new works start from it too.
+  Future<void> setColorSet(ColorSet set) {
+    _edit((d) => d.copyWith(paletteId: set.paletteId, colorSetId: set.id));
+    return ref.read(appFlagsProvider).write(kLastColorSetId, '${set.id}');
+  }
 
   /// Replaces the picture (background removal bakes its mask into the alpha); [png] is what gets saved.
   void setSource(RgbaImage source, Uint8List png) => _edit((d) => d.copyWith(source: source, sourcePng: png));

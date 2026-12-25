@@ -11,6 +11,7 @@ import 'package:pin_dou/features/generate/param_panel.dart';
 import 'package:pin_dou/app/providers.dart';
 import 'package:pin_dou/core/imaging/params.dart';
 import 'package:pin_dou/core/imaging/raster.dart';
+import 'package:pin_dou/data/color_set_repository.dart';
 import 'package:pin_dou/data/inventory_repository.dart';
 import 'package:pin_dou/data/project_store.dart';
 import 'package:pin_dou/core/imaging/generation.dart';
@@ -233,6 +234,20 @@ void main() {
     expect(find.text('库存里还没有这套色卡的颜色，先去「库存」勾选'), findsOneWidget);
     expect(find.textContaining('库存里没有该色卡的颜色'), findsNothing);
     expect(saveButton(t).onPressed, isNull);
+    await tearDownApp(t);
+  });
+
+  testWidgets('color sets are offered beside the palettes; one limits the pattern to its colors', (t) async {
+    final id = (await t.runAsync(
+        () => ColorSetRepository(env.db).create(name: '小盒', paletteId: 'mard-221', codes: ['A1', 'H7'])))!;
+    await openGenerate(t);
+    expect(find.textContaining(RegExp(r'用了 [3-9] 种颜色')), findsOneWidget); // quad image: 4 colors
+    await tap(t, find.text('小盒 · 2 色'));
+    expect(draft(t)!.colorSetId, id);
+    expect(find.textContaining(RegExp(r'用了 [12] 种颜色')), findsOneWidget);
+    await tap(t, find.text(paletteLabel('mard-221')));
+    expect(draft(t)!.colorSetId, isNull);
+    expect(find.textContaining(RegExp(r'用了 [3-9] 种颜色')), findsOneWidget);
     await tearDownApp(t);
   });
 

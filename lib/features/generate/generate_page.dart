@@ -13,23 +13,22 @@ import '../../core/color/palette.dart';
 import '../../core/grid/bead_grid.dart';
 import '../../core/imaging/generation.dart';
 import '../../core/imaging/raster.dart';
-import '../../data/inventory_repository.dart';
 import '../../res/tailwind_ext.dart';
+import '../common/adaptive.dart';
 import '../common/candy/bead_art.dart';
 import '../common/candy/candy_button.dart';
-import '../common/adaptive.dart';
 import '../common/format.dart';
 import '../common/image_codec.dart';
 import '../common/name_dialog.dart';
 import '../create/discard_dialog.dart';
 import '../create/draft.dart';
 import '../create/no_draft_view.dart';
+import 'allowed_colors.dart';
 import 'compare_view.dart';
 import 'param_panel.dart';
 
 /// F4/F5: the pattern regenerates in the background as parameters change;
 /// 保存 stores it as a new project or over the one being re-tuned.
-const _nothingOwnedHint = '库存里还没有这套色卡的颜色，先去「库存」勾选';
 
 class GeneratePage extends ConsumerStatefulWidget {
   /// 'size' when reached from the size step, which back returns to.
@@ -86,19 +85,10 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
   }
 
   /// Sends a request when the draft's inputs changed; returns the newest
-  /// request, or null while the palette (or the inventory it needs) loads.
-  GenerateRequest? _sync(Draft d, Palette? palette, Map<String, InventoryEntry>? inventory) {
-    if (palette == null) return null;
-    List<int>? owned;
-    if (d.params.onlyOwned) {
-      if (inventory == null) return null;
-      owned = [
-        for (var i = 0; i < palette.colors.length; i++)
-          if (inventory[palette.colors[i].code]?.owned ?? false) i,
-      ];
-      // Nothing to draw with: the status line tells the user what to do.
-      if (owned.isEmpty) return null;
-    }
+  /// request, or null while the palette (or the inventory it needs) loads, or
+  /// while there is nothing to draw with (the status line says why).
+  GenerateRequest? _sync(Draft d, Palette? palette, AllowedColors? allowed) {
+    if (palette == null || allowed == null || allowed.problem != null) return null;
     final layout = d.layout;
     final r = GenerateRequest(
       source: d.source,
@@ -107,7 +97,7 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
       gridHeight: layout.gridHeight,
       palette: palette,
       params: d.params,
-      allowedIndices: owned,
+      allowedIndices: allowed.indices,
     );
     final sent = _sent;
     if (sent != null && _sameInputs(sent, r)) return sent;
@@ -167,10 +157,16 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
     _lastDraft = d;
     final paletteAsync = ref.watch(paletteProvider(d.paletteId));
     final inventory = ref.watch(inventoryProvider(d.paletteId)).valueOrNull;
-    final request = _sync(d, paletteAsync.valueOrNull, inventory);
-    final nothingOwned = d.params.onlyOwned &&
-        inventory != null &&
-        paletteAsync.valueOrNull?.colors.any((c) => inventory[c.code]?.owned ?? false) == false;
+    final sets = ref.watch(colorSetsProvider).valueOrNull;
+    // A set deleted since the draft chose it leaves the whole palette.
+    final set = sets?.where((s) => s.id == d.colorSetId && s.paletteId == d.paletteId).firstOrNull;
+    final palette = paletteAsync.valueOrNull;
+    final AllowedColors? allowed = palette == null ||
+            (d.colorSetId != null && sets == null) ||
+            (d.params.onlyOwned && inventory == null)
+        ? null
+        : allowedColors(palette, set: set, inventory: inventory, onlyOwned: d.params.onlyOwned);
+    final request = _sync(d, palette, allowed);
     _ensureOriginal(d.source);
     final st = _scheduler.current;
     _ensurePattern(st);
@@ -199,16 +195,19 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
           reveal: _reveal,
         );
     final progress = st.busy ? container.h2.child(const LinearProgressIndicator(minHeight: 2)) : container.h2.mk;
-    final status = _status(st, paletteAsync, nothingOwned: nothingOwned);
+    final status = _status(st, paletteAsync, problem: allowed?.problem);
     final params = ParamPanel(
       params: d.params,
       paletteId: d.paletteId,
+      colorSets: sets ?? const [],
+      colorSetId: set?.id,
       ownedCount: inventory?.values.where((e) => e.owned).length,
       onChanged: notifier.setParams,
       onPaletteChanged: notifier.setPalette,
+      onColorSetChanged: notifier.setColorSet,
       onNothingOwned: () => ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: _nothingOwnedHint.text.mk)),
+        ..showSnackBar(SnackBar(content: nothingOwnedHint.text.mk)),
     );
     final save = CandyButton(expand: true, onPressed: canSave ? () => _save(d, st) : null, child: '保存'.text.mk);
     final wide = isWide(context);
@@ -262,9 +261,9 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
     );
   }
 
-  Widget _status(GenerationState st, AsyncValue<Palette> palette, {required bool nothingOwned}) {
+  Widget _status(GenerationState st, AsyncValue<Palette> palette, {required String? problem}) {
     if (palette.hasError) return '色卡加载失败：${palette.error}'.text.danger.f13.mk;
-    if (nothingOwned) return _nothingOwnedHint.text.danger.f13.mk;
+    if (problem != null) return problem.text.danger.f13.mk;
     final error = st.error;
     if (error != null && !st.busy) return error.text.danger.f13.mk;
     final g = st.grid;

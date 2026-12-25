@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tailwind/flutter_tailwind.dart';
 
+import '../../core/color/color_set.dart';
 import '../../core/imaging/bilateral.dart';
 import '../../core/imaging/params.dart';
+import '../../data/palette_repository.dart';
 import '../../res/tailwind_ext.dart';
 import '../common/candy/candy_card.dart';
 import '../common/candy/candy_choices.dart';
-import '../common/palette_switcher.dart';
+import '../common/format.dart';
 
 const _presetLabels = {
   Preset.cartoon: '卡通',
@@ -28,10 +30,15 @@ class ParamPanel extends StatelessWidget {
   final ProcessParams params;
   final String paletteId;
 
+  /// Offered after the whole palettes; [colorSetId] is the chosen one, null for the whole [paletteId].
+  final List<ColorSet> colorSets;
+  final int? colorSetId;
+
   /// Owned colors in [paletteId]; null while the inventory loads.
   final int? ownedCount;
   final ValueChanged<ProcessParams> onChanged;
   final ValueChanged<String> onPaletteChanged;
+  final ValueChanged<ColorSet> onColorSetChanged;
 
   /// "Only my colors" was switched on while nothing in the palette is owned.
   final VoidCallback onNothingOwned;
@@ -40,9 +47,12 @@ class ParamPanel extends StatelessWidget {
     super.key,
     required this.params,
     required this.paletteId,
+    required this.colorSets,
+    required this.colorSetId,
     required this.ownedCount,
     required this.onChanged,
     required this.onPaletteChanged,
+    required this.onColorSetChanged,
     required this.onNothingOwned,
   });
 
@@ -106,8 +116,17 @@ class ParamPanel extends StatelessWidget {
               : (v) => v && ownedCount == 0 ? onNothingOwned() : _set(p.copyWith(onlyOwned: v)),
           subtitle: ownedCount == null ? null : '库存里有 $ownedCount 种'.text.inkSub.f12.mk,
         ),
-        '色卡'.text.inkSub.f13.bold.mk,
-        PaletteSwitcher(selected: paletteId, onChanged: onPaletteChanged),
+        '色卡 / 色库'.text.inkSub.f13.bold.mk,
+        CandyChoices<String>(
+          options: [
+            for (final id in paletteIds) ('palette:$id', paletteLabel(id)),
+            for (final s in colorSets) ('set:${s.id}', '${s.name} · ${s.codes.length} 色'),
+          ],
+          selected: colorSetId == null ? 'palette:$paletteId' : 'set:$colorSetId',
+          onSelected: (key) => key.startsWith('palette:')
+              ? onPaletteChanged(key.substring('palette:'.length))
+              : onColorSetChanged(colorSets.firstWhere((s) => 'set:${s.id}' == key)),
+        ),
         container.h6.mk,
       ]),
     ]);

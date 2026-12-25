@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pin_dou/app/providers.dart';
 import 'package:pin_dou/core/boards/board_layout.dart';
+import 'package:pin_dou/core/color/color_set.dart';
 import 'package:pin_dou/core/color/palette.dart';
 import 'package:pin_dou/core/grid/bead_grid.dart';
 import 'package:pin_dou/core/imaging/compose.dart';
 import 'package:pin_dou/core/imaging/params.dart';
 import 'package:pin_dou/core/imaging/raster.dart';
+import 'package:pin_dou/data/app_flags.dart';
+import 'package:pin_dou/data/color_set_repository.dart';
 import 'package:pin_dou/data/project_store.dart';
 import 'package:pin_dou/data/settings_repository.dart';
 import 'package:pin_dou/features/common/image_codec.dart';
@@ -157,5 +160,47 @@ void main() {
     expect(d.composition.fit, FitMode.contain);
     expect((d.source.width, d.source.height), (60, 40));
     expect(d.dirty, isFalse);
+  });
+
+  testWidgets('a new work starts from the color set last used', (t) async {
+    final id = (await t.runAsync(() async {
+      final id = await ColorSetRepository(env.db).create(name: '小盒', paletteId: 'mard-291', codes: ['A1']);
+      await AppFlags(env.db).write(kLastColorSetId, '$id');
+      return id;
+    }))!;
+    await start(t, solidImage(100, 100, 0xFF112233));
+    expect(draft().colorSetId, id);
+    expect(draft().paletteId, 'mard-291');
+    expect(draft().setup.colorSetId, id);
+  });
+
+  testWidgets('a deleted last-used color set is passed over', (t) async {
+    await t.runAsync(() => AppFlags(env.db).write(kLastColorSetId, '99'));
+    await start(t, solidImage(100, 100, 0xFF112233));
+    expect(draft().colorSetId, isNull);
+    expect(draft().paletteId, 'mard-221');
+  });
+
+  testWidgets('choosing a color set or a whole palette switches colors and is remembered', (t) async {
+    await start(t, solidImage(100, 100, 0xFF112233));
+    final n = c.read(draftProvider.notifier);
+    const box = ColorSet(id: 4, name: '小盒', paletteId: 'mard-291', codes: ['A1']);
+    await t.runAsync(() => n.setColorSet(box));
+    expect((draft().paletteId, draft().colorSetId, draft().dirty), ('mard-291', 4, true));
+    expect(await t.runAsync(() => AppFlags(env.db).read(kLastColorSetId)), '4');
+    await t.runAsync(() => n.setPalette('mard-221'));
+    expect((draft().paletteId, draft().colorSetId), ('mard-221', null));
+    expect(await t.runAsync(() => AppFlags(env.db).read(kLastColorSetId)), '');
+  });
+
+  testWidgets('a re-tuned project keeps its color set', (t) async {
+    await start(t, solidImage(60, 40, 0xFF112233));
+    final n = c.read(draftProvider.notifier);
+    await t.runAsync(() => n.setColorSet(const ColorSet(id: 4, name: '小盒', paletteId: 'mard-221', codes: ['A1'])));
+    final Palette palette = (await t.runAsync(() => c.read(paletteProvider('mard-221').future)))!;
+    final id = (await t.runAsync(() => n.save(grid: BeadGrid(52, 52, 'mard-221'), palette: palette)))!;
+    n.clear();
+    await t.runAsync(() => n.open(id));
+    expect(draft().colorSetId, 4);
   });
 }
