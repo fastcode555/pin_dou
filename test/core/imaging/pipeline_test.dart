@@ -24,7 +24,7 @@ RgbaImage testPicture() => img(64, 64, [
     ]);
 
 PipelineInput input(RgbaImage src, ProcessParams params,
-        {int w = 13, int h = 13, List<int>? owned}) =>
+        {int w = 13, int h = 13, List<int>? allowed}) =>
     PipelineInput(
       source: src,
       composition: const Composition(),
@@ -32,7 +32,7 @@ PipelineInput input(RgbaImage src, ProcessParams params,
       gridHeight: h,
       palette: mard,
       params: params,
-      ownedIndices: owned,
+      allowedIndices: allowed,
     );
 
 void main() {
@@ -73,7 +73,7 @@ void main() {
   test('onlyOwned uses only owned colors', () {
     const owned = 10;
     final g = Pipeline().run(input(testPicture(),
-        cartoon.copyWith(onlyOwned: true), owned: [owned]));
+        cartoon.copyWith(onlyOwned: true), allowed: [owned]));
     expect(g.usedIndices, {owned});
   });
 
@@ -85,8 +85,14 @@ void main() {
     expect(
         () => Pipeline().run(input(
             testPicture(), cartoon.copyWith(onlyOwned: true),
-            owned: const [])),
+            allowed: const [])),
         throwsArgumentError);
+  });
+
+  test('allowed colors restrict the pattern on their own, as a color set does', () {
+    final g = Pipeline().run(input(testPicture(), cartoon, allowed: const [3, 10]));
+    expect(g.usedIndices.difference({3, 10}), isEmpty);
+    expect(() => Pipeline().run(input(testPicture(), cartoon, allowed: const [])), throwsArgumentError);
   });
 
   test('grid larger than 312 throws', () {

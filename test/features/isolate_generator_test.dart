@@ -42,11 +42,11 @@ void main() {
       gridHeight: 8,
       palette: palette,
       params: ProcessParams.forPreset(Preset.cartoon).copyWith(onlyOwned: true),
-      ownedIndices: const [],
+      allowedIndices: const [],
     );
     await expectLater(
       iso.generate(request),
-      throwsA(isA<ArgumentError>().having((e) => e.message, 'message', '库存里没有该色卡的颜色')),
+      throwsA(isA<ArgumentError>().having((e) => e.message, 'message', '没有可用的颜色')),
     );
   });
 

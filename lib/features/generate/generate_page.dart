@@ -107,7 +107,7 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
       gridHeight: layout.gridHeight,
       palette: palette,
       params: d.params,
-      ownedIndices: owned,
+      allowedIndices: owned,
     );
     final sent = _sent;
     if (sent != null && _sameInputs(sent, r)) return sent;
@@ -123,7 +123,7 @@ class _GeneratePageState extends ConsumerState<GeneratePage> {
       a.gridWidth == b.gridWidth &&
       a.gridHeight == b.gridHeight &&
       a.params == b.params &&
-      listEquals(a.ownedIndices, b.ownedIndices);
+      listEquals(a.allowedIndices, b.allowedIndices);
 
   void _ensureOriginal(RgbaImage source) {
     if (identical(source, _originalFor)) return;

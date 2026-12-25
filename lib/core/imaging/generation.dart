@@ -15,7 +15,7 @@ class GenerateRequest {
   final int gridHeight;
   final Palette palette;
   final ProcessParams params;
-  final List<int>? ownedIndices;
+  final List<int>? allowedIndices;
 
   const GenerateRequest({
     required this.source,
@@ -24,7 +24,7 @@ class GenerateRequest {
     required this.gridHeight,
     required this.palette,
     required this.params,
-    this.ownedIndices,
+    this.allowedIndices,
   });
 
   PipelineInput toInput() => PipelineInput(
@@ -34,7 +34,7 @@ class GenerateRequest {
         gridHeight: gridHeight,
         palette: palette,
         params: params,
-        ownedIndices: ownedIndices,
+        allowedIndices: allowedIndices,
       );
 }
 

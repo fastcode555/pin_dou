@@ -20,7 +20,7 @@ class _Job {
   final int gridHeight;
   final Palette palette;
   final ProcessParams params;
-  final List<int>? ownedIndices;
+  final List<int>? allowedIndices;
 
   _Job(this.id, this.source, GenerateRequest r)
       : composition = r.composition,
@@ -28,7 +28,7 @@ class _Job {
         gridHeight = r.gridHeight,
         palette = r.palette,
         params = r.params,
-        ownedIndices = r.ownedIndices;
+        allowedIndices = r.allowedIndices;
 }
 
 class _Reply {
@@ -56,7 +56,7 @@ void _workerMain(SendPort toMain) {
         gridHeight: job.gridHeight,
         palette: job.palette,
         params: job.params,
-        ownedIndices: job.ownedIndices,
+        allowedIndices: job.allowedIndices,
       ));
       toMain.send(_Reply(job.id, grid: grid));
     } on ArgumentError catch (e) {

@@ -28,8 +28,9 @@ class PipelineInput {
   final Palette palette;
   final ProcessParams params;
 
-  /// Palette indices the user owns; required when `params.onlyOwned`.
-  final List<int>? ownedIndices;
+  /// Palette indices the pattern may use (a color set, the colors the user owns, or both); all of the
+  /// palette when null. Required when `params.onlyOwned`.
+  final List<int>? allowedIndices;
 
   const PipelineInput({
     required this.source,
@@ -38,7 +39,7 @@ class PipelineInput {
     required this.gridHeight,
     required this.palette,
     required this.params,
-    this.ownedIndices,
+    this.allowedIndices,
   });
 }
 
@@ -93,14 +94,9 @@ class Pipeline {
       throw ArgumentError('grid ${w}x$h out of range 1..$maxGridSide');
     }
     final params = input.params;
-    List<int>? allowed;
-    if (params.onlyOwned) {
-      final owned = input.ownedIndices;
-      if (owned == null || owned.isEmpty) {
-        throw ArgumentError('库存里没有该色卡的颜色');
-      }
-      allowed = owned;
-    }
+    final allowed = input.allowedIndices;
+    if (allowed != null && allowed.isEmpty) throw ArgumentError('没有可用的颜色');
+    if (params.onlyOwned && allowed == null) throw ArgumentError('库存里没有该色卡的颜色');
 
     final key = _PreKey(input);
     var cells = _cells;
