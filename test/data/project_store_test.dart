@@ -161,6 +161,18 @@ void main() {
     expect(loaded.sourcePng, source);
   });
 
+  test('a project remembers the color set it was made with', () async {
+    final id = await store.create(
+        name: '小猫',
+        setup: testSetup().copyWith(colorSetId: 7),
+        sourcePng: tinyPng(),
+        grid: BeadGrid(52, 52, 'mard-221'),
+        thumbnailPng: tinyPng());
+    expect((await store.loadForEditing(id)).setup.colorSetId, 7);
+    await store.update(id, setup: testSetup(), grid: BeadGrid(52, 52, 'mard-221'), thumbnailPng: tinyPng());
+    expect((await store.loadForEditing(id)).setup.colorSetId, isNull, reason: 'back to the whole palette');
+  });
+
   test('update overwrites grid and thumbnail, resets progress, keeps source', () async {
     final id = await create('小猫');
     final other = await create('别的');

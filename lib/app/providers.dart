@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/color/color_set.dart';
 import '../core/color/palette.dart';
 import '../core/grid/bead_grid.dart';
 import '../core/imaging/generation.dart';
 import '../data/app_flags.dart';
 import '../data/color_override_repository.dart';
+import '../data/color_set_repository.dart';
 import '../data/db/app_database.dart';
 import '../data/inventory_repository.dart';
 import '../data/palette_repository.dart';
@@ -93,16 +95,23 @@ final gridGeneratorProvider = Provider.autoDispose<GridGenerator>((ref) {
 
 final appFlagsProvider = Provider<AppFlags>((ref) => AppFlags(ref.watch(appDatabaseProvider)));
 
+final colorSetRepositoryProvider =
+    Provider<ColorSetRepository>((ref) => ColorSetRepository(ref.watch(appDatabaseProvider)));
+
+/// The user's color sets, in the order they were made.
+final colorSetsProvider = StreamProvider<List<ColorSet>>((ref) => ref.watch(colorSetRepositoryProvider).watch());
+
 /// Ids of the sample works, from [kSampleProjectIds].
 final sampleIdsProvider = StreamProvider<Set<int>>((ref) => ref
     .watch(appFlagsProvider)
     .watch(kSampleProjectIds)
     .map((v) => {for (final s in (v ?? '').split(',')) if (int.tryParse(s.trim()) case final id?) id}));
 
-/// Work started once after the first frame: creating the sample works on a
-/// first launch, then redrawing old thumbnails as beads. Tests override it
+/// Work started once after the first frame: on a first launch, putting the user's 48 beads in a color
+/// set and creating the sample works, then redrawing old thumbnails as beads. Tests override it
 /// with a no-op unless they ask for it.
 final startupTasksProvider = Provider<Future<void> Function()>((ref) => () async {
+      await seedColorSets(repo: ref.read(colorSetRepositoryProvider), flags: ref.read(appFlagsProvider));
       await seedSamples(
         store: ref.read(projectStoreProvider),
         bundle: rootBundle,

@@ -8,6 +8,7 @@ import 'package:pin_dou/app/providers.dart';
 import 'package:pin_dou/core/boards/board_layout.dart';
 import 'package:pin_dou/core/color/palette.dart';
 import 'package:pin_dou/data/app_flags.dart';
+import 'package:pin_dou/data/color_set_repository.dart';
 import 'package:pin_dou/data/project_store.dart';
 import 'package:pin_dou/features/samples/sample_seeder.dart';
 
@@ -103,6 +104,7 @@ void main() {
       expect(names, containsAll(['猫头鹰', '小猫']));
       expect(await AppFlags(real.db).read(kSamplesSeeded), '1');
       expect(await AppFlags(real.db).read(kThumbStyle), kThumbStyleVersion);
+      expect((await ColorSetRepository(real.db).all()).single.name, '我的 48 色');
       container.dispose();
       await real.dispose();
     });

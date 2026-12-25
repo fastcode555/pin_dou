@@ -28,6 +28,9 @@ class ProjectSetup {
   final ProcessParams params;
   final Composition composition;
 
+  /// The color set the pattern was limited to; null for the whole palette.
+  final int? colorSetId;
+
   const ProjectSetup({
     required this.paletteId,
     required this.board,
@@ -35,8 +38,22 @@ class ProjectSetup {
     required this.rows,
     required this.params,
     required this.composition,
+    this.colorSetId,
   });
+
+  ProjectSetup copyWith({int? colorSetId}) => ProjectSetup(
+      paletteId: paletteId,
+      board: board,
+      cols: cols,
+      rows: rows,
+      params: params,
+      composition: composition,
+      colorSetId: colorSetId ?? this.colorSetId);
 }
+
+/// The params column also carries the color set id, so no table change was needed for it.
+String _paramsJson(ProjectSetup s) =>
+    jsonEncode({...paramsToJson(s.params), if (s.colorSetId != null) 'colorSetId': s.colorSetId});
 
 class ProjectSummary {
   final int id;
@@ -196,7 +213,7 @@ class ProjectStore {
             boardPegs: setup.board.pegs,
             cols: setup.cols,
             rows: setup.rows,
-            paramsJson: jsonEncode(paramsToJson(setup.params)),
+            paramsJson: _paramsJson(setup),
             compositionJson: jsonEncode(compositionToJson(setup.composition)),
             sourceFile: _sourceFile,
             gridFile: _gridFile,
@@ -221,6 +238,7 @@ class ProjectStore {
   /// Name, setup and source image bytes, for re-tuning a saved project.
   Future<({String name, ProjectSetup setup, Uint8List sourcePng})> loadForEditing(int id) async {
     final row = await _row(id);
+    final params = jsonDecode(row.paramsJson) as Map<String, Object?>;
     return (
       name: row.name,
       setup: ProjectSetup(
@@ -228,8 +246,9 @@ class ProjectStore {
         board: _boardFor(row.boardPegs),
         cols: row.cols,
         rows: row.rows,
-        params: paramsFromJson(jsonDecode(row.paramsJson) as Map<String, Object?>),
+        params: paramsFromJson(params),
         composition: compositionFromJson(jsonDecode(row.compositionJson) as Map<String, Object?>),
+        colorSetId: (params['colorSetId'] as num?)?.toInt(),
       ),
       sourcePng: await _file(id, row.sourceFile).readAsBytes(),
     );
@@ -245,7 +264,7 @@ class ProjectStore {
         boardPegs: Value(setup.board.pegs),
         cols: Value(setup.cols),
         rows: Value(setup.rows),
-        paramsJson: Value(jsonEncode(paramsToJson(setup.params))),
+        paramsJson: Value(_paramsJson(setup)),
         compositionJson: Value(jsonEncode(compositionToJson(setup.composition))),
         hasManualEdits: const Value(false),
         progressJson: const Value('{}'),

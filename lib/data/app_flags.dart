@@ -12,6 +12,12 @@ const kThumbStyle = 'thumbStyle';
 /// The current thumbnail style: '2' was beads up to 1248 px, '3' is beads at most 640 px.
 const kThumbStyleVersion = '3';
 
+/// Set once the user's 48 beads were put in a color set; it is never created again.
+const kColorSetsSeeded = 'colorSetsSeeded';
+
+/// The color set the last work was made with, the default for new works; unset for the whole palette.
+const kLastColorSetId = 'lastColorSetId';
+
 /// App-level markers kept in the settings table, next to (not part of) [AppSettings].
 class AppFlags {
   final AppDatabase db;
