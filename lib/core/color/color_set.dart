@@ -70,7 +70,7 @@ List<ColorSet> colorSetsFromJson(String? json) {
           id: e['id'] as int,
           name: e['name'] as String,
           paletteId: e['paletteId'] as String,
-          codes: (e['codes'] as List).cast<String>(),
+          codes: List<String>.from(e['codes'] as List),
         ),
     ];
   } on Object {

@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../features/bead/bead_mode_page.dart';
+import '../features/common/candy/pegboard_background.dart';
 import '../features/editor/editor_page.dart';
 import '../features/export/export_page.dart';
 import '../features/generate/generate_page.dart';
 import '../features/generate/size_page.dart';
 import '../features/import/background_page.dart';
 import '../features/import/import_page.dart';
+import '../features/inventory/color_set_page.dart';
 import '../features/inventory/inventory_page.dart';
 import '../features/project/project_page.dart';
 import '../features/project/usage_page.dart';
@@ -16,7 +18,6 @@ import '../features/projects/projects_page.dart';
 import '../features/settings/about_page.dart';
 import '../features/settings/color_overrides_page.dart';
 import '../features/settings/settings_page.dart';
-import '../features/common/candy/pegboard_background.dart';
 import 'home_shell.dart';
 
 /// A page pushed over another: opaque, on the pegboard, so the one beneath
@@ -79,7 +80,18 @@ GoRouter buildRouter() {
             ),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(path: '/inventory', builder: (_, __) => const InventoryPage()),
+            GoRoute(
+              path: '/inventory',
+              builder: (_, __) => const InventoryPage(),
+              routes: [
+                // 'new' or a color set id; covers the tab bar, as its save button sits at the bottom.
+                GoRoute(
+                  path: 'sets/:setId',
+                  parentNavigatorKey: rootKey,
+                  builder: (_, s) => _board(ColorSetPage(setId: int.tryParse(s.pathParameters['setId'] ?? ''))),
+                ),
+              ],
+            ),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(

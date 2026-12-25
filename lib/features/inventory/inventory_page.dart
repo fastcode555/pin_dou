@@ -10,10 +10,11 @@ import '../../res/candy_theme.dart';
 import '../../res/colours.dart';
 import '../../res/tailwind_ext.dart';
 import '../common/adaptive.dart';
-import '../common/candy/bead_art.dart';
+import '../common/candy/bead_swatch.dart';
 import '../common/candy/candy_button.dart';
 import '../common/candy/candy_dialog.dart';
 import '../common/palette_switcher.dart';
+import 'color_sets_strip.dart';
 
 /// F10: which beads I own, per palette.
 class InventoryPage extends ConsumerStatefulWidget {
@@ -40,6 +41,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
       key: const Key('page-inventory'),
       appBar: AppBar(title: '我的豆子'.text.f18.bold.mk),
       body: ContentWidth(child: column.crossStretch.children([
+        const ColorSetsStrip(),
+        container.ph16.pt12.child('我有的豆子'.text.inkSub.f13.bold.mk),
         container.ph16.pt8.child(
           PaletteSwitcher(
             selected: paletteId,
@@ -76,10 +79,12 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
           container.expanded.child(
             gridview.crossAxisCount6.ratio75.p16.crossSpacing8.mainSpacing8.dataBuilder<PaletteColor>(
               _visible(palette, inventory),
-              (context, index, c) => _Swatch(
+              (context, index, c) => BeadSwatch(
+                key: Key('swatch-${c.code}'),
+                checkKey: Key('owned-${c.code}'),
                 color: c,
-                owned: inventory[c.code]?.owned ?? false,
-                count: inventory[c.code]?.count,
+                checked: inventory[c.code]?.owned ?? false,
+                label: inventory[c.code]?.count == null ? c.code : '${c.code}·${inventory[c.code]!.count}',
                 onTap: () => ref
                     .read(inventoryRepositoryProvider)
                     .setOwned(paletteId, c.code, !(inventory[c.code]?.owned ?? false)),
@@ -111,40 +116,6 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
           onSubmit: (count) => ref.read(inventoryRepositoryProvider).setCount(paletteId, code, count),
         ),
       );
-}
-
-class _Swatch extends StatelessWidget {
-  final PaletteColor color;
-  final bool owned;
-  final int? count;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
-
-  const _Swatch({
-    required this.color,
-    required this.owned,
-    required this.count,
-    required this.onTap,
-    required this.onLongPress,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return container.key(Key('swatch-${color.code}')).child(
-          column.spacing4.children([
-            container.expanded.child(stack.children([
-              Center(child: AspectRatio(aspectRatio: 1, child: BeadDot(color: Color(color.argb)))),
-              if (owned)
-                positioned.t2.r2.child(
-                  container.key(Key('owned-${color.code}')).brand.s16.rounded8.center.child(
-                        Icons.check.icon.white.s12.mk,
-                      ),
-                ),
-            ])),
-            (count == null ? color.code : '${color.code}·$count').text.ink.f11.bold.maxLine1.ellipsis.mk,
-          ]),
-        ).click(onTap: onTap, onLongPress: onLongPress, debounce: false);
-  }
 }
 
 class _CountDialog extends StatefulWidget {
